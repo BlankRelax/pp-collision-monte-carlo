@@ -306,17 +306,17 @@ A default run prints something like this (abridged):
     name  status             E        px        py         pz       pT       y
     ubar  in             16.85      0.00      0.00      16.85     0.00
     u     in            121.79      0.00      0.00    -121.79     0.00
-    mu-   out            49.73    -39.27    -15.40     -26.34    42.18   -0.59
-    mu+   out            88.91     38.64     15.33     -78.60    41.57   -1.39
-    momentum balance (in - out): (-0.003, 0.628, 0.074, 0.003)
+    mu-   out            48.84    -38.46    -15.27     -25.93    41.38   -0.59
+    mu+   out            89.82     39.80     15.52     -79.01    42.72   -1.37
+    momentum balance (in - out): (-0.016, -1.343, -0.244, 0.012)
     (non-zero because of the toy kT kick; the rest of the proton, not simulated, recoils)
 
 --- Results ---
- Total cross section     : 1.066 +- 0.0013 nb
- Seen by a detector      : 428.8 +- 0.54 pb   (both muons pT > 25 GeV, |eta| < 2.5)
+ Total cross section     : 1.065 +- 0.0014 nb
+ Seen by a detector      : 428.3 +- 1.4 pb   (both muons pT > 25 GeV, |eta| < 2.5)
  Detector acceptance     : 40.2 %
- Forward-backward asym.  : A_FB = 0.06732
- Expected events in 140 fb^-1 (LHC Run 2): 6.003e+07
+ Forward-backward asym.  : A_FB = 0.07007
+ Expected events in 140 fb^-1 (LHC Run 2): 5.996e+07
 ```
 
 How to read the event record:
@@ -340,7 +340,7 @@ section such as dσ/dM in pb/GeV). Use `scripts/plot.py` to turn them into PNGs.
 |---|---|---|
 | `--process dy\|dijet` | `dy` | Which collision to simulate |
 | `--events N` | 200000 | Number of events. Error shrinks like 1/√N |
-| `--seed S` | 12345 | Random seed. Same seed → identical results |
+| `--seed S` | 12345 | Random seed. Same seed → identical results, with any compiler on any platform |
 | `--sqrts E` | 13000 | Proton–proton collision energy in GeV (LHC: 7000, 8000, 13000, 13600) |
 | `--out DIR` | `output` | Where to write the CSV histograms |
 | `--show N` | 3 | Print the first N events in full |
@@ -367,7 +367,7 @@ ppmc --process dijet --sqrts 1960      # the Tevatron (it collided p and anti-p,
 ```
 include/ppmc/
   Vec4.h        Four-vectors: invariant mass, pT, rapidity, Lorentz boosts
-  Random.h      Seeded random-number generator (64-bit Mersenne Twister)
+  Random.h      Seeded random-number generator (64-bit Mersenne Twister, portable sampling)
   Constants.h   Physical constants (Z mass, couplings, ...) and particle ID codes
   PDF.h         Toy parton distribution functions
   Event.h       The event record: list of particles + weight
@@ -411,12 +411,14 @@ known independently of it:
 
 | Test | What it checks |
 |---|---|
+| Random numbers | Same seed gives the same stream, built only from the standard-defined Mersenne Twister output (so it is identical across compilers); uniforms in [0, 1); Gaussians with mean 0, variance 1 |
+| Histograms | Values land in the right bin, underflow or overflow; NaN is counted as overflow instead of corrupting memory |
 | Lorentz boosts | Boosts preserve mass, are reversible, and shift rapidity additively |
 | PDF sum rules | 2 up quarks, 1 down quark, 100 % of momentum |
 | Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ_qq Γ_μμ / (N_c M_Z² Γ_Z²) to 1 % |
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
 | Asymmetry | Above the Z peak the μ⁻ prefers the quark direction |
-| Conservation | Four-momentum is conserved in every generated event |
+| Conservation | Four-momentum is conserved in every generated event; a reused event record is fully reset |
 | Running α_s | α_s(M_Z) = 0.118 and decreases with energy |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
 

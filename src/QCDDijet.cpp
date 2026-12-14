@@ -3,8 +3,8 @@
 #include "ppmc/Constants.h"
 
 #include <cmath>
+#include <algorithm>
 #include <cstdlib>
-#include <vector>
 
 namespace ppmc {
 
@@ -76,56 +76,68 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     // 4) Enumerate every (initial pair -> final pair) channel with its weight.
     //    Parton "3" is the one at rapidity y3. For identical outgoing partons, summing
     //    over all (y3, y4) counts each configuration twice, hence the factors 1/2.
+    //    The PDFs are evaluated once per parton species and beam, not once per pair.
     struct Channel { int in1, in2, out3, out4; double w; const char* label; };
-    std::vector<Channel> chans;
-    chans.reserve(64);
-    const int partons[] = {-3, -2, -1, 1, 2, 3, pdg::gluon};
-    const int nf = cfg_.nfFinal;
+    // At most nf + 1 channels per (i, j) pair (gg and q qbar initial states).
+    constexpr int kMaxNf = 6, kPartons = 7;
+    Channel chans[kPartons * kPartons * (kMaxNf + 1)];
+    int nChans = 0;
+    const auto add = [&](const Channel& c) { chans[nChans++] = c; };
+    const int partons[kPartons] = {-3, -2, -1, 1, 2, 3, pdg::gluon};
+    const int nf = std::min(cfg_.nfFinal, kMaxNf);
+    double f1[kPartons], f2[kPartons];
+    for (int k = 0; k < kPartons; ++k) {
+        f1[k] = pdf_.xf(partons[k], x1);
+        f2[k] = pdf_.xf(partons[k], x2);
+    }
 
-    for (int i : partons) {
-        const double fi = pdf_.xf(i, x1);
+    for (int a = 0; a < kPartons; ++a) {
+        const int i = partons[a];
+        const double fi = f1[a];
         if (fi <= 0) continue;
-        for (int j : partons) {
-            const double fj = pdf_.xf(j, x2);
+        for (int b = 0; b < kPartons; ++b) {
+            const int j = partons[b];
+            const double fj = f2[b];
             if (fj <= 0) continue;
             const double lum = fi * fj * norm;
             const bool gi = i == pdg::gluon, gj = j == pdg::gluon;
 
             if (gi && gj) {
-                chans.push_back({i, j, 21, 21, lum * 0.5 * ME::ggToGG(sh, th, uh), "gg -> gg"});
+                add({i, j, 21, 21, lum * 0.5 * ME::ggToGG(sh, th, uh), "gg -> gg"});
                 const double wq = lum * ME::ggToQQbar(sh, th, uh); // per produced flavour
-                for (int q = 1; q <= nf; ++q) chans.push_back({i, j, q, -q, wq, "gg -> q qbar"});
+                for (int q = 1; q <= nf; ++q) add({i, j, q, -q, wq, "gg -> q qbar"});
             } else if (!gi && gj) {
-                chans.push_back({i, j, i, 21, lum * ME::qgToQG(sh, th, uh), "qg -> qg"});
+                add({i, j, i, 21, lum * ME::qgToQG(sh, th, uh), "qg -> qg"});
             } else if (gi && !gj) {
                 // g(p1) q(p2) -> q(p3) g(p4): same as qg->qg with p1 <-> p2, i.e. t <-> u.
-                chans.push_back({i, j, j, 21, lum * ME::qgToQG(sh, uh, th), "qg -> qg"});
+                add({i, j, j, 21, lum * ME::qgToQG(sh, uh, th), "qg -> qg"});
             } else if (i == j) {
-                chans.push_back({i, j, i, j, lum * 0.5 * ME::qqSame(sh, th, uh), "qq -> qq"});
+                add({i, j, i, j, lum * 0.5 * ME::qqSame(sh, th, uh), "qq -> qq"});
             } else if (i == -j) {
-                chans.push_back({i, j, i, j, lum * ME::qqbarSame(sh, th, uh), "q qbar -> q qbar"});
+                add({i, j, i, j, lum * ME::qqbarSame(sh, th, uh), "q qbar -> q qbar"});
                 const double wq = lum * ME::qqbarToQpQpbar(sh, th, uh);
                 const int sign = i > 0 ? 1 : -1;
                 for (int q = 1; q <= nf; ++q)
-                    if (q != std::abs(i)) chans.push_back({i, j, sign * q, -sign * q, wq, "q qbar -> q' qbar'"});
-                chans.push_back({i, j, 21, 21, lum * 0.5 * ME::qqbarToGG(sh, th, uh), "q qbar -> gg"});
+                    if (q != std::abs(i)) add({i, j, sign * q, -sign * q, wq, "q qbar -> q' qbar'"});
+                add({i, j, 21, 21, lum * 0.5 * ME::qqbarToGG(sh, th, uh), "q qbar -> gg"});
             } else {
-                chans.push_back({i, j, i, j, lum * ME::qqPrime(sh, th, uh), "qq' -> qq'"});
+                add({i, j, i, j, lum * ME::qqPrime(sh, th, uh), "qq' -> qq'"});
             }
         }
     }
 
+    if (nChans == 0) return 0;
     double total = 0;
-    for (const auto& c : chans) total += c.w;
+    for (int k = 0; k < nChans; ++k) total += chans[k].w;
     const double weight = total * jacPT2 * jacY * GEV2_TO_PB;
     if (!(weight > 0)) return 0;
 
     // 5) Choose one channel for this event, proportional to its contribution.
     double r = rng.uniform() * total;
-    const Channel* chosen = &chans.back();
-    for (const auto& c : chans) {
-        if (r < c.w) { chosen = &c; break; }
-        r -= c.w;
+    const Channel* chosen = &chans[nChans - 1];
+    for (int k = 0; k < nChans; ++k) {
+        if (r < chans[k].w) { chosen = &chans[k]; break; }
+        r -= chans[k].w;
     }
 
     // 6) Four-momenta. The outgoing partons are back-to-back in the transverse plane.

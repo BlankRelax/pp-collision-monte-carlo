@@ -15,7 +15,7 @@ struct DijetConfig {
     double sqrtS = 13000; // proton-proton centre-of-mass energy (GeV)
     double pTMin = 50;    // minimum transverse momentum of the outgoing partons (GeV)
     double yMax = 4.5;    // maximum |rapidity| of each outgoing parton
-    int nfFinal = 5;      // number of (massless) quark flavours that can be produced
+    int nfFinal = 5;      // number of (massless) quark flavours that can be produced (at most 6)
 };
 
 class QCDDijet : public Process {

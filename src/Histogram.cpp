@@ -11,9 +11,14 @@ namespace ppmc {
 
 Histogram::Histogram(std::string name, std::string xLabel, int nBins, double lo, double hi)
     : name_(std::move(name)), xLabel_(std::move(xLabel)), n_(nBins), lo_(lo), hi_(hi),
-      width_((hi - lo) / nBins), sumW_(nBins, 0.0), sumW2_(nBins, 0.0) {}
+      width_((hi - lo) / nBins), sumW_(nBins > 0 ? nBins : 0, 0.0), sumW2_(nBins > 0 ? nBins : 0, 0.0) {
+    if (nBins <= 0 || !(hi > lo)) throw std::invalid_argument("histogram '" + name_ + "' needs nBins > 0 and hi > lo");
+}
 
 void Histogram::fill(double x, double w) {
+    // A NaN would fail both range checks below, and converting it to an int is
+    // undefined behaviour (in practice a wild index), so count it as overflow.
+    if (std::isnan(x)) { over_ += w; return; }
     if (x < lo_) { under_ += w; return; }
     if (x >= hi_) { over_ += w; return; }
     const int k = std::min(n_ - 1, static_cast<int>((x - lo_) / width_));
