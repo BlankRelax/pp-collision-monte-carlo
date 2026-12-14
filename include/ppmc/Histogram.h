@@ -9,16 +9,20 @@ namespace ppmc {
 
 class Histogram {
 public:
+    // Requires nBins > 0 and hi > lo (throws std::invalid_argument otherwise).
     Histogram(std::string name, std::string xLabel, int nBins, double lo, double hi);
 
-    // Adds weight w to the bin containing x (values outside [lo, hi) are counted as
-    // underflow/overflow and do not appear in the plot).
+    // Adds weight w to the bin containing x (values outside [lo, hi), and NaN, are
+    // counted as underflow/overflow and do not appear in the plot).
     void fill(double x, double w);
     // Multiplies every bin by f (used to divide by the number of generated events).
     void scale(double f);
 
     // Sum of all in-range bin contents.
     double integral() const;
+    // Weight that fell below lo / at or above hi (or was NaN).
+    double underflow() const { return under_; }
+    double overflow() const { return over_; }
     const std::string& name() const { return name_; }
 
     // Writes columns x_low, x_high, value, error where value is the content divided by

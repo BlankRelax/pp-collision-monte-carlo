@@ -20,7 +20,9 @@
 #include <map>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 using namespace ppmc;
@@ -75,7 +77,34 @@ Examples
 )";
 }
 
-bool parseArgs(int argc, char** argv, Options& o) {
+// Parses all of `text` as a T, so "1e5" or "abc" given to --events, or "10x" given to
+// anything, are reported as errors instead of being truncated or crashing the program.
+template <typename T>
+T parseNumber(const std::string& option, const std::string& text) {
+    std::size_t used = 0;
+    T value{};
+    bool ok = !text.empty();
+    try {
+        if constexpr (std::is_same_v<T, double>) {
+            value = std::stod(text, &used);
+            ok = ok && std::isfinite(value);
+        } else if constexpr (std::is_same_v<T, int>) {
+            value = std::stoi(text, &used);
+        } else if constexpr (std::is_same_v<T, long>) {
+            value = std::stol(text, &used);
+        } else {
+            static_assert(std::is_same_v<T, unsigned long long>);
+            ok = ok && text.find('-') == std::string::npos; // stoull silently wraps "-1"
+            value = std::stoull(text, &used);
+        }
+    } catch (const std::exception&) {
+        ok = false; // std::invalid_argument or std::out_of_range
+    }
+    if (!ok || used != text.size()) throw std::invalid_argument("invalid value '" + text + "' for " + option);
+    return value;
+}
+
+bool parseArgsOrThrow(int argc, char** argv, Options& o) {
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto next = [&]() -> std::string {
@@ -84,16 +113,16 @@ bool parseArgs(int argc, char** argv, Options& o) {
         };
         if (a == "--help" || a == "-h") { printUsage(); std::exit(0); }
         else if (a == "--process") o.process = next();
-        else if (a == "--events") o.events = std::stol(next());
-        else if (a == "--seed") o.seed = std::stoull(next());
-        else if (a == "--sqrts") o.sqrtS = std::stod(next());
-        else if (a == "--mmin") o.massMin = std::stod(next());
-        else if (a == "--mmax") o.massMax = std::stod(next());
-        else if (a == "--kt") o.kT = std::stod(next());
-        else if (a == "--ptmin") o.pTMin = std::stod(next());
-        else if (a == "--ymax") o.yMax = std::stod(next());
+        else if (a == "--events") o.events = parseNumber<long>(a, next());
+        else if (a == "--seed") o.seed = parseNumber<unsigned long long>(a, next());
+        else if (a == "--sqrts") o.sqrtS = parseNumber<double>(a, next());
+        else if (a == "--mmin") o.massMin = parseNumber<double>(a, next());
+        else if (a == "--mmax") o.massMax = parseNumber<double>(a, next());
+        else if (a == "--kt") o.kT = parseNumber<double>(a, next());
+        else if (a == "--ptmin") o.pTMin = parseNumber<double>(a, next());
+        else if (a == "--ymax") o.yMax = parseNumber<double>(a, next());
         else if (a == "--out") o.outDir = next();
-        else if (a == "--show") o.show = std::stoi(next());
+        else if (a == "--show") o.show = parseNumber<int>(a, next());
         else if (a == "--quiet") o.quiet = true;
         else if (a == "--check-pdf") o.checkPdf = true;
         else { std::cerr << "unknown option " << a << " (try --help)\n"; return false; }
@@ -103,12 +132,27 @@ bool parseArgs(int argc, char** argv, Options& o) {
         return false;
     }
     if (o.events <= 0) { std::cerr << "--events must be positive\n"; return false; }
-    if (o.massMin <= 0 || o.massMax <= o.massMin || o.massMax >= o.sqrtS) {
+    if (o.sqrtS <= 0) { std::cerr << "--sqrts must be positive\n"; return false; }
+    // Only check the options of the process being run: the Drell-Yan defaults must not
+    // stop a low-energy dijet run, nor the dijet defaults a low-energy Drell-Yan run.
+    if (o.process == "dy" && (o.massMin <= 0 || o.massMax <= o.massMin || o.massMax >= o.sqrtS)) {
         std::cerr << "need 0 < --mmin < --mmax < --sqrts\n";
         return false;
     }
-    if (o.pTMin <= 0 || 2 * o.pTMin >= o.sqrtS) { std::cerr << "need 0 < 2*--ptmin < --sqrts\n"; return false; }
+    if (o.process == "dijet") {
+        if (o.pTMin <= 0 || 2 * o.pTMin >= o.sqrtS) { std::cerr << "need 0 < 2*--ptmin < --sqrts\n"; return false; }
+        if (o.yMax <= 0) { std::cerr << "--ymax must be positive\n"; return false; }
+    }
     return true;
+}
+
+bool parseArgs(int argc, char** argv, Options& o) {
+    try {
+        return parseArgsOrThrow(argc, argv, o);
+    } catch (const std::invalid_argument& e) {
+        std::cerr << e.what() << "\n";
+        return false;
+    }
 }
 
 std::string particleName(int id) {
@@ -141,6 +185,13 @@ void printEvent(const Event& ev, long index) {
         std::cout << "    (non-zero because of the toy kT kick; the rest of the proton, not simulated, recoils)\n";
 }
 
+// Monte Carlo estimate of a cross section from the sum and sum of squares of N weights:
+// the mean, and its standard error sqrt((<w^2> - <w>^2) / N).
+double mcError(double sumW, double sumW2, long n) {
+    const double m = sumW / n;
+    return std::sqrt(std::max(0.0, sumW2 / n - m * m) / n);
+}
+
 // Running mean and standard error of the event weights = the cross section estimate.
 struct WeightStats {
     long n = 0, nonZero = 0;
@@ -153,10 +204,7 @@ struct WeightStats {
         if (w > maxW) maxW = w;
     }
     double mean() const { return sumW / n; }
-    double error() const {
-        const double m = mean();
-        return std::sqrt(std::max(0.0, sumW2 / n - m * m) / n);
-    }
+    double error() const { return mcError(sumW, sumW2, n); }
 };
 
 // A named histogram plus the quantity it shows, so analyses stay declarative.
@@ -191,7 +239,7 @@ int main(int argc, char** argv) {
     std::function<void(const Event&)> analyse;
 
     // Extra per-process tallies, all in pb (weights summed, divided by N at the end).
-    double fiducial = 0, forward = 0, backward = 0;
+    double fiducial = 0, fiducial2 = 0, forward = 0, backward = 0;
     std::map<std::string, double> channelXsec;
 
     if (opt.process == "dy") {
@@ -220,7 +268,10 @@ int main(int argc, char** argv) {
             (ev.cosThetaStar > 0 ? forward : backward) += w;
             // A typical LHC detector only sees muons that are central and not too soft.
             const auto seen = [](const Vec4& p) { return p.pT() > 25 && std::abs(p.eta()) < 2.5; };
-            if (seen(muM) && seen(muP)) fiducial += w;
+            if (seen(muM) && seen(muP)) {
+                fiducial += w;
+                fiducial2 += w * w;
+            }
         };
     } else {
         process = std::make_unique<QCDDijet>(pdf, DijetConfig{opt.sqrtS, opt.pTMin, opt.yMax, 5});
@@ -283,8 +334,10 @@ int main(int argc, char** argv) {
     std::cout << std::defaultfloat << std::setprecision(4);
     std::cout << " Total cross section     : " << formatXsec(sigma, err) << "\n";
     if (opt.process == "dy") {
+        // Its own error: rejecting events adds binomial noise, so the relative error of
+        // the fiducial cross section is larger than that of the total.
         const double fid = fiducial * invN;
-        std::cout << " Seen by a detector      : " << formatXsec(fid, err * fid / sigma)
+        std::cout << " Seen by a detector      : " << formatXsec(fid, mcError(fiducial, fiducial2, stats.n))
                   << "   (both muons pT > 25 GeV, |eta| < 2.5)\n";
         std::cout << " Detector acceptance     : " << std::setprecision(3) << 100 * fid / sigma << " %\n";
         std::cout << " Forward-backward asym.  : A_FB = " << std::setprecision(4)

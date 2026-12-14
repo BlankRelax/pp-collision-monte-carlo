@@ -22,7 +22,14 @@ struct Event {
     double cosThetaStar = 0; // decay angle in the partonic rest frame (Drell-Yan only)
     std::vector<Particle> particles;
 
-    void clear() { *this = Event{}; }
+    // Resets every field. The particle list and channel string keep their allocated
+    // storage, so reusing one Event across the event loop does no heap allocation.
+    void clear() {
+        weight = 0;
+        channel.clear();
+        x1 = x2 = scale = cosThetaStar = 0;
+        particles.clear();
+    }
 
     Vec4 sumMomentum(int status) const {
         Vec4 total;
