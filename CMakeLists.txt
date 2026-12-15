@@ -37,3 +37,10 @@ add_test(NAME cli_bad_output_dir COMMAND ppmc --out ${CMAKE_CURRENT_SOURCE_DIR}/
 set_tests_properties(cli_bad_output_dir PROPERTIES
   PASS_REGULAR_EXPRESSION "cannot create output directory"
   FAIL_REGULAR_EXPRESSION "Results")
+
+# A --ptmin where the one-loop alpha_s(pT) is no longer small (it diverges at the Landau
+# pole) must be refused, not turned into an absurd cross section.
+add_test(NAME cli_ptmin_too_low COMMAND ppmc --process dijet --ptmin 0.05)
+set_tests_properties(cli_ptmin_too_low PROPERTIES
+  PASS_REGULAR_EXPRESSION "--ptmin must be at least"
+  FAIL_REGULAR_EXPRESSION "Results")

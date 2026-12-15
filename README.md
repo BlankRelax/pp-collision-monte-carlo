@@ -275,9 +275,12 @@ $$
 summed over **every** leading-order QCD subprocess (gg→gg, qg→qg, qq→qq, qq′→qq′,
 qq̄→qq̄, qq̄→q′q̄′, qq̄→gg, gg→qq̄). The squared matrix elements are the standard textbook
 formulas (Ellis–Stirling–Webber, Table 7.1). The strong coupling α_s **runs**: it gets
-weaker at higher energy (asymptotic freedom), evaluated at the scale pT. One subprocess
-is then chosen at random in proportion to its share, which decides the flavours of the
-outgoing partons.
+weaker at higher energy (asymptotic freedom), evaluated at the scale pT. Run the other
+way it grows without limit: the one-loop formula used here blows up at the *Landau pole*,
+Λ ≈ 0.09 GeV, and is no longer a small expansion parameter anywhere near it (α_s is 0.118
+at the Z mass but already 0.20 at 5 GeV), so `--ptmin` must be at least 5 GeV. One
+subprocess is then chosen at random in proportion to its share, which decides the
+flavours of the outgoing partons.
 
 <p align="center"><img src="docs/images/dijet_pt.png" width="48%" alt="Jet pT spectrum">
 <img src="docs/images/dijet_chi.png" width="48%" alt="Dijet chi distribution"></p>
@@ -357,7 +360,7 @@ section such as dσ/dM in pb/GeV). Use `scripts/plot.py` to turn them into PNGs.
 | `--check-pdf` | off | Print the PDF sum rules and exit |
 | `--mmin`, `--mmax` | 60, 120 | Drell–Yan: muon-pair mass window in GeV |
 | `--kt K` | 2 | Drell–Yan: width of the toy sideways kick in GeV (0 = off) |
-| `--ptmin P` | 50 | Dijets: minimum parton pT in GeV |
+| `--ptmin P` | 50 | Dijets: minimum parton pT in GeV; at least 5, below which α_s(pT) is no longer small |
 | `--ymax Y` | 4.5 | Dijets: maximum \|rapidity\| of each parton |
 
 Things to try:

@@ -68,7 +68,7 @@ Drell-Yan options
   --kt K           width of toy transverse kick to the Z, GeV    (default 2)
 
 Dijet options
-  --ptmin P        minimum parton transverse momentum, GeV       (default 50)
+  --ptmin P        minimum parton pT, GeV; must be at least 5  (default 50)
   --ymax Y         maximum |rapidity| of each parton             (default 4.5)
 
 Examples
@@ -142,7 +142,14 @@ bool parseArgsOrThrow(int argc, char** argv, Options& o) {
     }
     if (o.process == "dy" && o.kT < 0) { std::cerr << "--kt must not be negative (0 turns the kick off)\n"; return false; }
     if (o.process == "dijet") {
-        if (o.pTMin <= 0 || 2 * o.pTMin >= o.sqrtS) { std::cerr << "need 0 < 2*--ptmin < --sqrts\n"; return false; }
+        // Below a few GeV the one-loop alpha_s(pT) is not a small coupling (it diverges at
+        // the Landau pole, 0.09 GeV), so such a cut would print nonsense as a result.
+        if (o.pTMin < QCDDijet::MIN_PT_CUT) {
+            std::cerr << "--ptmin must be at least " << QCDDijet::MIN_PT_CUT
+                      << " GeV: below that alpha_s(pT) is no longer small (it diverges at the Landau pole, 0.09 GeV)\n";
+            return false;
+        }
+        if (2 * o.pTMin >= o.sqrtS) { std::cerr << "need 2*--ptmin < --sqrts\n"; return false; }
         if (o.yMax <= 0) { std::cerr << "--ymax must be positive\n"; return false; }
     }
     return true;

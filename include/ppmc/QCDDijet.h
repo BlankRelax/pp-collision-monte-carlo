@@ -25,7 +25,11 @@ public:
     std::string name() const override { return "QCD dijets  pp -> 2 partons"; }
     double generate(Random& rng, Event& event) override;
 
-    // One-loop running strong coupling alpha_s(Q).
+    // One-loop running strong coupling alpha_s(Q). It diverges at the Landau pole,
+    // Lambda = MZ exp(-1/(2 b0 alpha_s(MZ))) = 0.09 GeV for nf = 5, and is not a small
+    // coupling anywhere near it, so the pT cut must not go below MIN_PT_CUT, where
+    // alpha_s = 0.20 (the program refuses a lower --ptmin).
+    static constexpr double MIN_PT_CUT = 5.0; // GeV
     static double alphaS(double q);
 
     // Spin- and colour-averaged |M|^2 / g_s^4 for each subprocess, as functions of the
