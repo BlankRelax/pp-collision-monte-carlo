@@ -89,6 +89,11 @@ static void testDrellYanPeak() {
     }
     sigma *= (2.0 / n) / 3;
     check(close(sigma, expected, 0.01), "u ubar -> Z -> mu mu peak matches Breit-Wigner formula (1%)");
+    // The same for a down-type quark, whose couplings (T3 = -1/2, Q = -1/3) enter nowhere else.
+    const double gD = width(-1.0 / 3.0, -0.5);
+    const double expectedD = 12 * PI * gD * gMu / (N_COLORS * MZ * MZ * GAMMA_Z * GAMMA_Z);
+    const double sigmaD = simpson([](double c) { return DrellYan::dSigmaDCosTheta(pdg::d, MZ * MZ, c); }, -1, 1, n);
+    check(close(sigmaD, expectedD, 0.01), "d dbar -> Z -> mu mu peak matches Breit-Wigner formula (1%)");
     // Far below the Z, the photon dominates: sigma -> 4 pi alpha^2 Q^2 / (3 Nc s).
     const double sh = 4.0; // 2 GeV
     double low = 0;
@@ -150,11 +155,14 @@ static void testEvents() {
 }
 
 // Compares a Monte Carlo cross section (the mean of n weights, from their sum and sum of
-// squares) with the value from direct integration, allowing 5 standard errors.
-static void checkAgainstGrid(const std::string& what, double sumW, double sumW2, long n, double grid) {
+// squares) with the value from direct integration, allowing 5 standard errors. The
+// error itself must be small (2% unless the channel is too rare for that), or the
+// comparison would not notice anything.
+static void checkAgainstGrid(const std::string& what, double sumW, double sumW2, long n, double grid,
+                             double precision = 0.02) {
     const double mean = sumW / n, err = std::sqrt((sumW2 / n - mean * mean) / n);
     std::cout << "    (" << what << ": Monte Carlo " << mean << " +- " << err << " pb, grid " << grid << " pb)\n";
-    check(std::abs(mean - grid) < 5 * err && err < 0.02 * grid,
+    check(std::abs(mean - grid) < 5 * err && err < precision * grid,
           what + ": average weight = cross section from direct integration");
 }
 
@@ -194,32 +202,78 @@ static void testCrossSections() {
     }
     checkAgainstGrid("Drell-Yan", sumW, sumW2, n, dyGrid);
 
-    // Dijets, gg -> gg only (each event records its subprocess), in ln pT (the generator
-    // uses 1/pT^2); the PDFs vanish for x >= 1, which enforces energy conservation:
-    //   sigma = int dpT^2 dy3 dy4 x1 g(x1) x2 g(x2) pi alpha_s^2 / shat^2 |M|^2 / 2,
-    // where 1/2 is the symmetry factor for two identical gluons in the final state.
+    // Dijets, one subprocess at a time (each event records its own), in ln pT (the
+    // generator uses 1/pT^2); the PDFs vanish for x >= 1, which enforces energy conservation:
+    //   sigma = int dpT^2 dy3 dy4 sum_ij x1 f_i(x1) x2 f_j(x2) pi alpha_s^2 / shat^2 |M_ij|^2,
+    // with a factor 1/2 whenever the two outgoing partons are identical.
     const DijetConfig jc;
-    const double ggGrid = GEV2_TO_PB * simpson([&](double lnPT) {
-        const double pT = std::exp(lnPT), pT2 = pT * pT, as = QCDDijet::alphaS(pT);
-        const auto dSigma = [&](double y3, double y4) {
-            const double x1 = pT / sqrtS * (std::exp(y3) + std::exp(y4));
-            const double x2 = pT / sqrtS * (std::exp(-y3) + std::exp(-y4));
-            const double sh = x1 * x2 * s, th = -pT2 * (1 + std::exp(y4 - y3)), uh = -pT2 * (1 + std::exp(y3 - y4));
-            return pdf.xf(pdg::gluon, x1) * pdf.xf(pdg::gluon, x2) * PI * as * as / (sh * sh) * 0.5 *
-                   QCDDijet::MatrixElements::ggToGG(sh, th, uh);
-        };
-        const auto overY4 = [&](double y3) { return simpson([&](double y4) { return dSigma(y3, y4); }, -jc.yMax, jc.yMax, 60); };
-        return 2 * pT2 * simpson(overY4, -jc.yMax, jc.yMax, 60); // dpT^2 = 2 pT^2 d(ln pT)
-    }, std::log(jc.pTMin), std::log(jc.sqrtS / 2), 60);
+    using ME = QCDDijet::MatrixElements;
+    const auto dijetGrid = [&](auto partonSum) {
+        return GEV2_TO_PB * simpson([&](double lnPT) {
+            const double pT = std::exp(lnPT), pT2 = pT * pT, as = QCDDijet::alphaS(pT);
+            const auto dSigma = [&](double y3, double y4) {
+                const double x1 = pT / sqrtS * (std::exp(y3) + std::exp(y4));
+                const double x2 = pT / sqrtS * (std::exp(-y3) + std::exp(-y4));
+                const double sh = x1 * x2 * s, th = -pT2 * (1 + std::exp(y4 - y3)), uh = -pT2 * (1 + std::exp(y3 - y4));
+                return PI * as * as / (sh * sh) * partonSum(x1, x2, sh, th, uh);
+            };
+            const auto overY4 = [&](double y3) { return simpson([&](double y4) { return dSigma(y3, y4); }, -jc.yMax, jc.yMax, 60); };
+            return 2 * pT2 * simpson(overY4, -jc.yMax, jc.yMax, 60); // dpT^2 = 2 pT^2 d(ln pT)
+        }, std::log(jc.pTMin), std::log(jc.sqrtS / 2), 60);
+    };
+    const int quarks[] = {-3, -2, -1, 1, 2, 3};
+    const double ggGrid = dijetGrid([&](double x1, double x2, double sh, double th, double uh) {
+        return pdf.xf(pdg::gluon, x1) * pdf.xf(pdg::gluon, x2) * 0.5 * ME::ggToGG(sh, th, uh);
+    });
+    // The quark can come from either beam; from beam 2 the roles of t and u are swapped.
+    const double qgGrid = dijetGrid([&](double x1, double x2, double sh, double th, double uh) {
+        double sum = 0;
+        for (int q : quarks)
+            sum += pdf.xf(q, x1) * pdf.xf(pdg::gluon, x2) * ME::qgToQG(sh, th, uh) +
+                   pdf.xf(pdg::gluon, x1) * pdf.xf(q, x2) * ME::qgToQG(sh, uh, th);
+        return sum;
+    });
+    const double qqGrid = dijetGrid([&](double x1, double x2, double sh, double th, double uh) {
+        double sum = 0;
+        for (int q : quarks) sum += pdf.xf(q, x1) * pdf.xf(q, x2) * 0.5 * ME::qqSame(sh, th, uh);
+        return sum;
+    });
     QCDDijet jets(pdf, jc);
-    sumW = sumW2 = 0;
-    for (long i = 0; i < n; ++i) {
+    const long nJets = 50000; // qq -> qq is only about 1% of the events
+    struct Sums { double w = 0, w2 = 0; void add(double v) { w += v; w2 += v * v; } };
+    Sums gg, qg, qq, side[2];  // side: w * sign(y_quark - y_gluon), by the beam the quark came from
+    double sideW[2] = {0, 0};  // weight of those events, for the printout
+    for (long i = 0; i < nJets; ++i) {
         const double w = jets.generate(rng, ev);
-        if (ev.channel != "gg -> gg") continue;
-        sumW += w;
-        sumW2 += w * w;
+        if (ev.channel == "gg -> gg") gg.add(w);
+        if (ev.channel == "qq -> qq") qq.add(w);
+        if (ev.channel == "qg -> qg") {
+            qg.add(w);
+            // The t <-> u swap for a gluon from beam 1 (QCDDijet.cpp) decides which way the
+            // outgoing quark goes: t-channel gluon exchange keeps it nearer than the gluon
+            // to the direction of the beam it came from, so y_quark - y_gluon is mostly
+            // positive for a quark from beam 1 and mostly negative for one from beam 2.
+            // (The rapidity difference does not care about the longitudinal boost from
+            // the PDFs; the sign of y_quark alone would.) The swap does not change the
+            // cross section at all, so only a correlation like this can test it.
+            const int q = std::abs(ev.particles[2].id) <= pdg::b ? 2 : 3, g = q == 2 ? 3 : 2;
+            const double dy = ev.particles[q].p.rapidity() - ev.particles[g].p.rapidity();
+            const int beam = ev.particles[0].id != pdg::gluon ? 0 : 1;
+            side[beam].add(dy > 0 ? w : -w);
+            sideW[beam] += w;
+        }
     }
-    checkAgainstGrid("Dijets, gg -> gg", sumW, sumW2, n, ggGrid);
+    checkAgainstGrid("Dijets, gg -> gg", gg.w, gg.w2, nJets, ggGrid);
+    checkAgainstGrid("Dijets, qg -> qg", qg.w, qg.w2, nJets, qgGrid);
+    checkAgainstGrid("Dijets, qq -> qq", qq.w, qq.w2, nJets, qqGrid, 0.1);
+    for (int beam : {0, 1}) {
+        const double mean = side[beam].w / nJets, err = std::sqrt((side[beam].w2 / nJets - mean * mean) / nJets);
+        std::cout << "    (qg -> qg, quark from beam " << beam + 1 << ": <sign(y_quark - y_gluon)> = "
+                  << side[beam].w / sideW[beam] << " +- " << err * nJets / sideW[beam] << ")\n";
+        check((beam == 0 ? mean : -mean) > 5 * err,
+              beam == 0 ? "qg -> qg: a quark from beam 1 comes out forward of the gluon (t-channel pole)"
+                        : "qg -> qg: a quark from beam 2 comes out backward of the gluon (t <-> u swap)");
+    }
 }
 
 static void testQCD() {
@@ -231,6 +285,27 @@ static void testQCD() {
     using ME = QCDDijet::MatrixElements;
     check(close(ME::ggToGG(s, t, u), ME::ggToGG(s, u, t), 1e-12), "gg->gg symmetric under t <-> u");
     check(close(ME::qqSame(s, t, u), ME::qqSame(s, u, t), 1e-12), "qq->qq symmetric under t <-> u");
+    // Every matrix element against the textbook formulas (Ellis, Stirling & Webber,
+    // Table 7.1) worked out by hand as exact fractions, at 90 degrees (s = 1, t = u = -1/2)
+    // and at s = 1, t = -1/4, u = -3/4 where t and u differ. A wrong coefficient, colour
+    // factor or sign in any term fails these.
+    struct Entry { const char* name; double (*me)(double, double, double); double at90, offAxis; };
+    const Entry table[] = {
+        {"qq' -> qq'", ME::qqPrime, 20.0 / 9, 100.0 / 9},
+        {"qq -> qq", ME::qqSame, 88.0 / 27, 280.0 / 27},
+        {"q qbar -> q' qbar'", ME::qqbarToQpQpbar, 2.0 / 9, 5.0 / 18},
+        {"q qbar -> q qbar", ME::qqbarSame, 70.0 / 27, 217.0 / 18},
+        {"q qbar -> gg", ME::qqbarToGG, 28.0 / 27, 185.0 / 81},
+        {"gg -> q qbar", ME::ggToQQbar, 7.0 / 48, 185.0 / 576},
+        {"qg -> qg", ME::qgToQG, 55.0 / 9, 700.0 / 27},
+        {"gg -> gg", ME::ggToGG, 243.0 / 8, 2197.0 / 32},
+    };
+    for (const Entry& e : table)
+        check(close(e.me(1, -0.5, -0.5), e.at90, 1e-12) && close(e.me(1, -0.25, -0.75), e.offAxis, 1e-12),
+              std::string(e.name) + " matches the textbook formula at two (s, t, u) points");
+    // qg -> qg is not t <-> u symmetric: its t-channel pole is where the outgoing quark
+    // follows the incoming one, so the swapped arguments must give a different value.
+    check(close(ME::qgToQG(1, -0.75, -0.25), 34.0 / 9, 1e-12), "qg -> qg with t <-> u swapped = 34/9");
 }
 
 static void testRandom() {
