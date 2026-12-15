@@ -140,6 +140,7 @@ bool parseArgsOrThrow(int argc, char** argv, Options& o) {
         std::cerr << "need 0 < --mmin < --mmax < --sqrts\n";
         return false;
     }
+    if (o.process == "dy" && o.kT < 0) { std::cerr << "--kt must not be negative (0 turns the kick off)\n"; return false; }
     if (o.process == "dijet") {
         if (o.pTMin <= 0 || 2 * o.pTMin >= o.sqrtS) { std::cerr << "need 0 < 2*--ptmin < --sqrts\n"; return false; }
         if (o.yMax <= 0) { std::cerr << "--ymax must be positive\n"; return false; }
