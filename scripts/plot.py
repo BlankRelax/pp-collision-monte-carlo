@@ -4,22 +4,34 @@
 Usage:
     python scripts/plot.py [CSV_DIR] [PNG_DIR]
 
-Defaults: CSV_DIR = output, PNG_DIR = same as CSV_DIR. Requires matplotlib.
+Defaults: CSV_DIR = output, PNG_DIR = same as CSV_DIR. Requires matplotlib
+(pip install matplotlib). A CSV in the directory that is not a ppmc histogram is skipped.
 """
+import argparse
 import csv
 import sys
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")  # draw to files, no window needed
-import matplotlib.pyplot as plt
-
 # Histograms that span orders of magnitude read better on a log axis.
 LOG_Y = {"dy_mass", "dy_muon_pt", "dijet_pt", "dijet_mass", "dijet_chi"}
 
+# The column header Histogram::writeCSV puts after its three '#' lines.
+COLUMNS = ["x_low", "x_high", "value", "error"]
+
+
+def import_matplotlib():
+    """matplotlib is the script's only dependency; say so plainly if it is missing."""
+    try:
+        import matplotlib
+    except ImportError:
+        sys.exit("scripts/plot.py needs matplotlib: pip install matplotlib")
+    matplotlib.use("Agg")  # draw to files, no window needed
+    import matplotlib.pyplot as plt
+    return plt
+
 
 def read_histogram(path):
+    """Returns (meta, lo, hi, val, err), or None if the file is not a ppmc histogram."""
     meta, lo, hi, val, err = {}, [], [], [], []
     with open(path, newline="") as f:
         rows = [line for line in f]
@@ -33,16 +45,21 @@ def read_histogram(path):
             else:
                 meta["title"] = text
     body = [line for line in rows if not line.startswith("#")]
-    for r in csv.DictReader(body):
+    reader = csv.DictReader(body)
+    if reader.fieldnames != COLUMNS:
+        return None
+    for r in reader:
         lo.append(float(r["x_low"]))
         hi.append(float(r["x_high"]))
         val.append(float(r["value"]))
         err.append(float(r["error"]))
+    if not lo:
+        return None
     return meta, lo, hi, val, err
 
 
-def plot(path, out_dir):
-    meta, lo, hi, val, err = read_histogram(path)
+def plot(plt, path, histogram, out_dir):
+    meta, lo, hi, val, err = histogram
     centers = [(a + b) / 2 for a, b in zip(lo, hi)]
     fig, ax = plt.subplots(figsize=(6.4, 4.2))
     ax.stairs(val, lo + [hi[-1]], color="#1f5fa8", linewidth=1.6)
@@ -63,14 +80,24 @@ def plot(path, out_dir):
 
 
 def main():
-    csv_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("output")
-    out_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else csv_dir
-    out_dir.mkdir(parents=True, exist_ok=True)
-    files = sorted(csv_dir.glob("*.csv"))
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("csv_dir", nargs="?", default="output", type=Path,
+                        help="directory with the CSV histograms written by ppmc (default: output)")
+    parser.add_argument("png_dir", nargs="?", type=Path,
+                        help="where to write the PNG files (default: the CSV directory)")
+    args = parser.parse_args()
+    out_dir = args.png_dir if args.png_dir is not None else args.csv_dir
+    files = sorted(args.csv_dir.glob("*.csv"))
     if not files:
-        sys.exit(f"no CSV files in {csv_dir}/ - run ppmc first")
+        sys.exit(f"no CSV files in {args.csv_dir}/ - run ppmc first")
+    plt = import_matplotlib()
+    out_dir.mkdir(parents=True, exist_ok=True)
     for path in files:
-        plot(path, out_dir)
+        histogram = read_histogram(path)
+        if histogram is None:
+            print(f"skipping {path}: not a ppmc histogram")
+            continue
+        plot(plt, path, histogram, out_dir)
 
 
 if __name__ == "__main__":

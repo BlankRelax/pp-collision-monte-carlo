@@ -85,7 +85,7 @@ cd build && ctest --output-on-failure      # or run ./build/test_physics directl
 
 ```bash
 pip install matplotlib
-python scripts/plot.py output             # writes output/*.png next to the CSV files
+python scripts/plot.py output             # writes output/*.png next to the CSV files (--help: options)
 ```
 
 A run of 200,000 events takes well under a second.
