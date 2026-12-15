@@ -22,6 +22,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <type_traits>
 #include <vector>
 
@@ -139,6 +140,7 @@ bool parseArgsOrThrow(int argc, char** argv, Options& o) {
         std::cerr << "need 0 < --mmin < --mmax < --sqrts\n";
         return false;
     }
+    if (o.process == "dy" && o.kT < 0) { std::cerr << "--kt must not be negative (0 turns the kick off)\n"; return false; }
     if (o.process == "dijet") {
         if (o.pTMin <= 0 || 2 * o.pTMin >= o.sqrtS) { std::cerr << "need 0 < 2*--ptmin < --sqrts\n"; return false; }
         if (o.yMax <= 0) { std::cerr << "--ymax must be positive\n"; return false; }
@@ -153,6 +155,17 @@ bool parseArgs(int argc, char** argv, Options& o) {
         std::cerr << e.what() << "\n";
         return false;
     }
+}
+
+// Creates the CSV output directory if needed. Called before the run, so that a bad
+// --out (an existing file, an empty path, ...) is reported at once instead of after
+// all the events have been generated.
+bool makeOutputDir(const std::string& dir) {
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (!ec && !std::filesystem::is_directory(dir, ec)) ec = std::make_error_code(std::errc::not_a_directory);
+    if (ec) std::cerr << "cannot create output directory '" << dir << "': " << ec.message() << "\n";
+    return !ec;
 }
 
 std::string particleName(int id) {
@@ -232,6 +245,7 @@ int main(int argc, char** argv) {
         pdf.printSumRules(std::cout);
         return 0;
     }
+    if (!makeOutputDir(opt.outDir)) return 1;
 
     Random rng(opt.seed);
     std::unique_ptr<Process> process;
@@ -364,8 +378,12 @@ int main(int argc, char** argv) {
     if (!opt.quiet)
         for (const auto& pl : plots) pl.hist.printASCII(std::cout, pl.yLabel);
 
-    std::filesystem::create_directories(opt.outDir);
-    for (const auto& pl : plots) pl.hist.writeCSV((std::filesystem::path(opt.outDir) / pl.file).string(), pl.yLabel);
+    try {
+        for (const auto& pl : plots) pl.hist.writeCSV((std::filesystem::path(opt.outDir) / pl.file).string(), pl.yLabel);
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << "\n";
+        return 1;
+    }
     std::cout << "\nHistograms written to " << opt.outDir << "/ as CSV (plot them with scripts/plot.py).\n";
     return 0;
 }

@@ -26,7 +26,8 @@ public:
     const std::string& name() const { return name_; }
 
     // Writes columns x_low, x_high, value, error where value is the content divided by
-    // the bin width, i.e. a differential cross section d(sigma)/dx.
+    // the bin width, i.e. a differential cross section d(sigma)/dx. Throws
+    // std::runtime_error if the file cannot be opened or written.
     void writeCSV(const std::string& path, const std::string& yLabel) const;
     // Prints a horizontal bar chart of the differential distribution.
     void printASCII(std::ostream& os, const std::string& yLabel, int width = 50) const;
