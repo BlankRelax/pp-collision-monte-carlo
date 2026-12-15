@@ -65,3 +65,7 @@ set_tests_properties(cli_check_pdf_only PROPERTIES
 add_test(NAME cli_ignored_option COMMAND ppmc --process dijet --kt 5 --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_ignored_option PROPERTIES
   PASS_REGULAR_EXPRESSION "warning: --kt is a Drell-Yan option and is ignored for --process dijet")
+# An ignored option must stay ignored: a dijet run with a mass window that is not a valid
+# histogram range (the Drell-Yan checks do not run for dijets) must still complete.
+add_test(NAME cli_dijet_ignores_mass_window COMMAND ppmc --process dijet --mmin 100 --mmax 50 --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_dijet_ignores_mass_window PROPERTIES PASS_REGULAR_EXPRESSION "Histograms written")

@@ -368,9 +368,9 @@ How to read the event record:
   rapidity (0 = perpendicular to the beam, large = close to the beam pipe).
 * Because x₂ > x₁, the system is boosted towards −z, so both muons have negative rapidity.
 
-Every result carries its statistical uncertainty (one standard error), so a change between
-two seeds, energies or mass windows can be judged against it: A_FB moving by 0.002 means
-nothing here, by 0.02 something.
+Each cross section, the acceptance and A_FB carry their statistical uncertainty (one
+standard error), so a change between two seeds, energies or mass windows can be judged
+against it: A_FB moving by 0.002 means nothing here, by 0.02 something.
 
 After the summary, text-mode histograms are drawn in the terminal and saved as CSV files
 in `output/` (columns `x_low, x_high, value, error`, where `value` is a differential cross
@@ -392,7 +392,7 @@ section such as dσ/dM in pb/GeV, or for `dy_afb_mass.csv` the asymmetry itself)
 | `--quiet` | off | Don't draw text histograms |
 | `--check-pdf` | off | Print the PDF sum rules and exit |
 | `--mmin`, `--mmax` | 60, 120 | Drell–Yan: muon-pair mass window in GeV |
-| `--kt K` | 2 | Drell–Yan: width of the toy sideways kick in GeV (0 = off); the pT(μμ) histogram spans 0–5K |
+| `--kt K` | 2 | Drell–Yan: width of the toy sideways kick in GeV (0 = off); the pT(μμ) histogram spans 0–5K (at least 0–5 GeV) |
 | `--ptmin P` | 50 | Dijets: minimum parton pT in GeV; at least 5, below which α_s(pT) is no longer small |
 | `--ymax Y` | 4.5 | Dijets: maximum \|rapidity\| of each parton |
 
@@ -473,7 +473,7 @@ known independently of it:
 | Matrix elements | All eight 2 → 2 formulas give the exact fractions worked out by hand from Ellis–Stirling–Webber Table 7.1 at two (ŝ, t̂, û) points (e.g. gg → gg = 243/8 at 90°), so a wrong coefficient, colour factor or sign anywhere fails |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
 | Beam assignment | In qg → qg the outgoing quark comes out on the side of the beam it came from (t-channel gluon exchange). This is the only visible effect of the t̂ ↔ û swap for a gluon from beam 1, which leaves the cross section unchanged |
-| Command line | A `--ptmin` below 5 GeV, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options; an option of the other process draws a warning |
+| Command line | A `--ptmin` below 5 GeV, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options; an option of the other process draws a warning and is otherwise ignored (a dijet run with an upside-down mass window still runs) |
 
 **Comparison with real LHC measurements** (√s = 13 TeV):
 

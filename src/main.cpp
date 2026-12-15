@@ -20,6 +20,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -282,13 +283,16 @@ int main(int argc, char** argv) {
     // each with its sum of squared weights for the statistical error.
     double fiducial = 0, fiducial2 = 0, forward = 0, forward2 = 0, backward = 0, backward2 = 0;
     // Forward and backward Drell-Yan events by dimuon mass, for A_FB(M). Coarser bins
-    // than the mass plot: an asymmetry needs decent statistics in every bin.
-    Histogram forwardByMass("forward", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax);
-    Histogram backwardByMass("backward", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax);
+    // than the mass plot: an asymmetry needs decent statistics in every bin. Only the
+    // Drell-Yan branch creates them: a dijet run ignores the mass window, which is then
+    // not checked and need not even be a valid histogram range.
+    std::optional<Histogram> forwardByMass, backwardByMass;
     std::map<std::string, double> channelXsec;
 
     if (opt.process == "dy") {
         process = std::make_unique<DrellYan>(pdf, DrellYanConfig{opt.sqrtS, opt.massMin, opt.massMax, opt.kT});
+        forwardByMass.emplace("forward", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax);
+        backwardByMass.emplace("backward", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax);
         plots = {
             // 0.5 GeV bins at the default window, fine enough to show the 2.5 GeV width of the Z.
             {"dy_mass.csv", "dsigma/dM [pb/GeV]", Histogram("Dimuon invariant mass", "M(mu+ mu-) [GeV]", 120, opt.massMin, opt.massMax)},
@@ -315,11 +319,11 @@ int main(int argc, char** argv) {
             if (ev.cosThetaStar > 0) {
                 forward += w;
                 forward2 += w * w;
-                forwardByMass.fill(z.m(), w);
+                forwardByMass->fill(z.m(), w);
             } else {
                 backward += w;
                 backward2 += w * w;
-                backwardByMass.fill(z.m(), w);
+                backwardByMass->fill(z.m(), w);
             }
             // A typical LHC detector only sees muons that are central and not too soft.
             const auto seen = [](const Vec4& p) { return p.pT() > 25 && std::abs(p.eta()) < 2.5; };
@@ -387,7 +391,7 @@ int main(int argc, char** argv) {
     // The asymmetry is a ratio, so it needs no such scaling.
     if (opt.process == "dy")
         plots.push_back({"dy_afb_mass.csv", "A_FB",
-                         Histogram::asymmetry("Forward-backward asymmetry vs dimuon mass", forwardByMass, backwardByMass)});
+                         Histogram::asymmetry("Forward-backward asymmetry vs dimuon mass", *forwardByMass, *backwardByMass)});
 
     // --------------------------------- results ---------------------------------
     const double sigma = stats.mean(), err = stats.error();
