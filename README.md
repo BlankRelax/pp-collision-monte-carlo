@@ -447,6 +447,8 @@ tests/
   test_physics.cpp   Physics self-tests (see below)
 scripts/
   plot.py       CSV -> PNG plots
+.github/workflows/
+  ci.yml        GitHub Actions: build, self-tests and a plot smoke run on Linux, macOS and Windows
 ```
 
 The heart of the program is the event loop in `main.cpp`. Everything else exists to
@@ -490,6 +492,12 @@ known independently of it:
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
 | Beam assignment | In qg → qg the outgoing quark comes out on the side of the beam it came from (t-channel gluon exchange). This is the only visible effect of the t̂ ↔ û swap for a gluon from beam 1, which leaves the cross section unchanged |
 | Command line | A `--ptmin` below 5 GeV, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options; an option of the other process draws a warning and is otherwise ignored (a dijet run with an upside-down mass window still runs) |
+| Smoke runs | Each process generates 2,000 events end to end and writes its CSV files into `build/smoke_out/` |
+
+Every push and pull request also runs all of this on GitHub Actions
+(`.github/workflows/ci.yml`) on Linux, macOS and Windows: a CMake build with compiler
+warnings treated as errors (on GCC and Clang), `ctest`, and then `scripts/plot.py` on the
+smoke runs' CSV files, which must produce all eleven PNGs.
 
 **Comparison with real LHC measurements.** The Drell–Yan rows use the experiments' own
 definitions. A *total* cross section counts every muon pair in the mass window, whichever

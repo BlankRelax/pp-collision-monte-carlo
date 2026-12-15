@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Actions are pinned to commit SHAs (tags can be moved); the comment names the release.
+jobs:
+  build-and-test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            warnings_as_errors: 'ON'
+          - os: macos-latest
+            warnings_as_errors: 'ON'
+          # MSVC's /W4 reports implicit conversions that -Wall -Wextra do not, and
+          # nobody has checked them yet, so Windows only has to build and pass the tests.
+          - os: windows-latest
+            warnings_as_errors: 'OFF'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+      # -Wall -Wextra -Wpedantic (or /W4) come from CMakeLists.txt; here a warning fails the build.
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=${{ matrix.warnings_as_errors }}
+      - run: cmake --build build --config Release
+      # The physics self-tests, the command-line checks and the two smoke runs, which
+      # generate a few thousand events of each process and write their CSV files to
+      # build/smoke_out.
+      - run: ctest --output-on-failure -C Release
+        working-directory: build
+      # The plotting script must turn every one of those CSV files into a PNG: seven
+      # Drell-Yan histograms and four dijet ones.
+      - run: python -m pip install matplotlib
+      - run: python scripts/plot.py build/smoke_out
+      - run: test "$(ls build/smoke_out/*.png | wc -l)" -eq 11
+        shell: bash
