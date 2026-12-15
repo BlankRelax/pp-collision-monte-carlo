@@ -48,7 +48,7 @@ make a lighter pair.
 
 ## 1. Quick start
 
-**You need:** a C++17 compiler (GCC 8+, Clang 7+, or MSVC 2019+). CMake is optional.
+**You need:** a C++17 compiler (GCC 9+, Clang 9+, or MSVC 2019+). CMake is optional.
 Python with `matplotlib` is optional (only used for PNG plots).
 
 ### Build with CMake
@@ -65,6 +65,9 @@ cmake --build build
 ```bash
 g++ -std=c++17 -O2 -Iinclude src/*.cpp -o ppmc
 ```
+
+(GCC 8 also works, but it keeps `std::filesystem` in a separate library: append
+`-lstdc++fs` to this command. The CMake build adds it for you.)
 
 ### Run it
 

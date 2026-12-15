@@ -24,6 +24,10 @@ target_include_directories(ppmc_core PUBLIC include)
 # The command-line event generator.
 add_executable(ppmc src/main.cpp)
 target_link_libraries(ppmc PRIVATE ppmc_core)
+# GCC 8 keeps std::filesystem in a separate library (GCC 9 folded it into libstdc++).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+  target_link_libraries(ppmc PRIVATE stdc++fs)
+endif()
 
 # Physics self-tests: run with `ctest` from the build directory.
 enable_testing()
