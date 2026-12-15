@@ -404,6 +404,7 @@ Things to try:
 
 ```bash
 ppmc --sqrts 7000                      # how does the Z rate change at the 2011 LHC energy?
+ppmc --mmin 66 --mmax 116              # the ATLAS mass window, for a like-for-like comparison (section 8)
 ppmc --mmin 20 --mmax 200              # see the photon take over at low mass
 ppmc --process dijet --ptmin 500       # high-energy jets: qg -> qg overtakes gg -> gg
 ppmc --process dijet --sqrts 1960      # the Tevatron (it collided p and anti-p, so only roughly)
@@ -475,13 +476,28 @@ known independently of it:
 | Beam assignment | In qg → qg the outgoing quark comes out on the side of the beam it came from (t-channel gluon exchange). This is the only visible effect of the t̂ ↔ û swap for a gluon from beam 1, which leaves the cross section unchanged |
 | Command line | A `--ptmin` below 5 GeV, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options; an option of the other process draws a warning and is otherwise ignored (a dijet run with an upside-down mass window still runs) |
 
-**Comparison with real LHC measurements** (√s = 13 TeV):
+**Comparison with real LHC measurements.** The Drell–Yan rows use the experiments' own
+definitions. A *total* cross section counts every muon pair in the mass window, whichever
+way the muons go: the experiments measure inside their detector acceptance and extrapolate
+with a theory calculation, while the program has no acceptance to undo. A *fiducial* cross
+section counts only the pairs with both muons at pT > 25 GeV and |η| < 2.5, which is
+ATLAS's fiducial region at 13 TeV and exactly the program's "seen by a detector" line. (The
+experiments combine electron and muon pairs; the rate per lepton flavour is the same.)
+`ppmc --mmin 66 --mmax 116` reproduces the toy columns, with `--sqrts 7000` for the 7 TeV
+row.
 
 | Quantity | This toy | Real world | Comment |
 |---|---|---|---|
-| σ(pp → Z → μμ), 60 < M < 120 GeV | 1.07 nb | 1.9 nb (measured, ATLAS/CMS) | The full theory includes higher-order QCD corrections (+30–40 %) and real PDFs. Getting within a factor 2 with toy PDFs and lowest-order physics is the expected level. |
+| Total σ(pp → Z/γ* → μ⁺μ⁻), 66 < M < 116 GeV, 13 TeV | 1.05 nb | 1.981 ± 0.057 nb, ATLAS [1] | The full theory includes higher-order QCD corrections (about +20 %: the next-to-leading-order "K-factor" for inclusive Z production at the LHC is about 1.2, and the order after that adds only 2 % more [4]) and real PDFs. Getting within a factor 2 with toy PDFs and lowest-order physics is the expected level. |
+| Fiducial σ, both muons pT > 25 GeV and \|η\| < 2.5, 66 < M < 116 GeV, 13 TeV | 0.424 nb | 0.779 ± 0.017 nb, ATLAS [1] | Low by the same factor as the total (1.84 against 1.89): the toy gets the muons' angles and momenta about right; it is the overall rate that is short |
+| Total σ, 60 < M < 120 GeV, 13 TeV | 1.07 nb | 1.91 ± 0.10 nb, CMS (preliminary) [2] | The wider window changes little: the Z peak dominates both numbers |
+| Total σ, 66 < M < 116 GeV, 7 TeV | 0.60 nb | 0.990 ± 0.024 nb, ATLAS [3] | Half the 13 TeV rate: at 7 TeV the colliding partons need twice the momentum fraction (x ≈ 0.013 instead of 0.007 for a Z at y = 0), and there are fewer of them |
+| Ratio 13 TeV / 7 TeV, 66 < M < 116 GeV | 1.75 | 2.00 | Most of the missing higher-order correction cancels in the ratio, so what is left measures the toy PDFs: between x ≈ 0.013 and 0.007 the real parton densities rise faster than the toy's x^−0.3 |
 | Fraction of momentum in gluons | 48 % | ≈ 45–50 % at Q ~ 100 GeV | Built into the toy PDFs |
 | Low-pT jets dominated by | gg → gg (54 %), qg → qg (38 %) | gluon-initiated | Qualitatively right |
+
+The measured uncertainties are the statistical, systematic and luminosity errors added in
+quadrature; the references [1]–[4] are in section 11.
 
 Use this program to **learn how event generators work**, not to make precision predictions.
 
@@ -496,7 +512,8 @@ Real event generators do much more. In rough order of importance, this toy leave
   tuned to look roughly like real ones at Q ~ 100 GeV. Libraries like
   [LHAPDF](https://lhapdf.hepforge.org/) provide the real thing.
 * **Higher-order corrections.** Only the lowest order in the couplings is computed.
-  Next-to-leading-order corrections change Drell–Yan rates by ~30 %.
+  Next-to-leading-order QCD corrections raise the Drell–Yan rate by about 20 % (the
+  "K-factor" of section 8); the order after that adds only 2 % more.
 * **Parton showers.** In reality the colliding and outgoing partons radiate many extra
   gluons. This is what gives the Z its sideways momentum. Here a Gaussian kick of width
   `--kt` is a stand-in: the event record then shows a small momentum imbalance, which
@@ -526,7 +543,7 @@ Each of these is a good extension project.
 | **x** | Fraction of the proton's momentum carried by a parton. |
 | **PDF** | Parton distribution function: f(x) is the density of partons with momentum fraction x. |
 | **Cross section σ** | Effective target area for a process; proportional to its probability. 1 pb = 10⁻⁴⁰ m². |
-| **Luminosity** | Measure of how much collision data was collected (e.g. 140 fb⁻¹). Events = σ × luminosity. |
+| **Integrated luminosity ∫L dt** | How much collision data was collected, in inverse cross-section units (e.g. 140 fb⁻¹). Events = σ × ∫L dt. The *instantaneous* luminosity L is the collision rate per unit cross section, in cm⁻² s⁻¹. |
 | **pT** | Transverse momentum: momentum perpendicular to the beam. |
 | **Rapidity y** | ½ ln((E+pz)/(E−pz)); how far a particle points along the beam. Differences in y are unchanged by boosts along the beam. |
 | **Pseudorapidity η** | −ln tan(θ/2), the purely geometric version of y (equal to y for massless particles). |
@@ -547,6 +564,11 @@ Each of these is a good extension project.
 * T. Sjöstrand, "Monte Carlo Event Generation for LHC", [CERN lecture notes](https://arxiv.org/abs/hep-ph/0611247).
 * M.D. Schwartz, *Quantum Field Theory and the Standard Model* (Cambridge, 2014). Chapter on e⁺e⁻ → μ⁺μ⁻ and the Z.
 * [Particle Data Group](https://pdg.lbl.gov/): reference values for every constant in `Constants.h`. The Z mass and width used here, M_Z = 91.1879 GeV and Γ_Z = 2.4955 GeV, are those of the 2026 *Review of Particle Physics*.
+* The measurements and the calculation that section 8 compares with:
+  1. ATLAS Collaboration, "Measurement of W± and Z-boson production cross sections in pp collisions at √s = 13 TeV with the ATLAS detector", *Phys. Lett. B* 759 (2016) 601, [arXiv:1603.09222](https://arxiv.org/abs/1603.09222). 81 pb⁻¹; the total and fiducial Z cross sections for 66 < M < 116 GeV are in its Table 3.
+  2. CMS Collaboration, "Measurement of inclusive W and Z boson production cross sections in pp collisions at √s = 13 TeV", [CMS-PAS-SMP-15-004](https://cms-results.web.cern.ch/cms-results/public-results/preliminary-results/SMP-15-004/index.html) (2015). A preliminary result from 43 pb⁻¹, for 60 < M < 120 GeV.
+  3. ATLAS Collaboration, "Precision measurement and interpretation of inclusive W⁺, W⁻ and Z/γ* production cross sections with the ATLAS detector", *Eur. Phys. J. C* 77 (2017) 367, [arXiv:1612.03016](https://arxiv.org/abs/1612.03016). 4.6 fb⁻¹ at 7 TeV; the total Z/γ* cross section for 66 < M < 116 GeV is in its Table 9.
+  4. T. Carli, K. Rabbertz, S. Schumann, "Studies of Quantum Chromodynamics at the LHC", in *The Large Hadron Collider: Harvest of Run 1* (Springer, 2015) 139, [arXiv:1506.03239](https://arxiv.org/abs/1506.03239). The size of the NLO and NNLO corrections to inclusive Z production, and a tour of QCD at the LHC.
 
 ## License
 
