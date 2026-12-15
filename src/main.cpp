@@ -285,9 +285,11 @@ int main(int argc, char** argv) {
     if (opt.process == "dy") {
         process = std::make_unique<DrellYan>(pdf, DrellYanConfig{opt.sqrtS, opt.massMin, opt.massMax, opt.kT});
         plots = {
-            {"dy_mass.csv", "dsigma/dM [pb/GeV]", Histogram("Dimuon invariant mass", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax)},
+            // 0.5 GeV bins at the default window, fine enough to show the 2.5 GeV width of the Z.
+            {"dy_mass.csv", "dsigma/dM [pb/GeV]", Histogram("Dimuon invariant mass", "M(mu+ mu-) [GeV]", 120, opt.massMin, opt.massMax)},
             {"dy_rapidity.csv", "dsigma/dy [pb]", Histogram("Dimuon rapidity", "y(mu+ mu-)", 24, -6, 6)},
-            {"dy_ptZ.csv", "dsigma/dpT [pb/GeV]", Histogram("Dimuon transverse momentum", "pT(mu+ mu-) [GeV]", 20, 0, 10)},
+            // The kick is Gaussian in kx and ky, so pT is Rayleigh distributed and 5 kT holds essentially all of it.
+            {"dy_ptZ.csv", "dsigma/dpT [pb/GeV]", Histogram("Dimuon transverse momentum", "pT(mu+ mu-) [GeV]", 20, 0, 5 * std::max(opt.kT, 1.0))},
             {"dy_muon_pt.csv", "dsigma/dpT [pb/GeV]", Histogram("Muon transverse momentum (both muons)", "pT(mu) [GeV]", 30, 0, 75)},
             {"dy_muon_eta.csv", "dsigma/deta [pb]", Histogram("Muon pseudorapidity (both muons)", "eta(mu)", 32, -8, 8)},
             {"dy_costheta.csv", "dsigma/dcos [pb]", Histogram("Decay angle: quark vs mu- in dimuon rest frame", "cos(theta*)", 20, -1, 1)},
@@ -318,7 +320,8 @@ int main(int argc, char** argv) {
         const double p = opt.pTMin;
         plots = {
             {"dijet_pt.csv", "dsigma/dpT [pb/GeV]", Histogram("Parton transverse momentum", "pT [GeV]", 35, p, 8 * p)},
-            {"dijet_mass.csv", "dsigma/dM [pb/GeV]", Histogram("Dijet invariant mass", "M(jj) [GeV]", 40, 0, 20 * p)},
+            // Two partons with pT > pTMin have M >= 2 pTMin, so the plot starts there (25 GeV bins at the default cut).
+            {"dijet_mass.csv", "dsigma/dM [pb/GeV]", Histogram("Dijet invariant mass", "M(jj) [GeV]", 36, 2 * p, 20 * p)},
             {"dijet_rapidity.csv", "dsigma/dy [pb]", Histogram("Parton rapidity (both partons)", "y", 36, -opt.yMax, opt.yMax)},
             {"dijet_chi.csv", "dsigma/dchi [pb]", Histogram("Dijet angular variable chi = exp|y1 - y2|", "chi", 29, 1, 30)},
         };

@@ -16,6 +16,17 @@ simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about
 Right: each muon usually carries about half the Z mass (≈ 45 GeV) of momentum
 sideways. Both come straight out of this simulator.*
 
+The peak is about 2.5 GeV wide at half its height, and that width is physics, not
+statistics or detector resolution (there is no detector here). It is the Z's total decay
+width Γ_Z = 2.4955 GeV, set in `Constants.h`: by the uncertainty principle a particle that
+lives only ħ/Γ_Z ≈ 2.6 × 10⁻²⁵ s does not have a sharply defined mass. The width counts
+every way the Z can decay, including the decays to neutrinos that no detector sees, and
+comparing the total width measured at LEP with the sum of the visible decays is how we
+know there are exactly three light neutrino families (N_ν = 2.9963 ± 0.0074). The low-mass
+side of the peak sits higher than the high-mass side because the photon's contribution
+grows like 1/M² and the proton is more likely to supply the lower-energy partons that
+make a lighter pair.
+
 ---
 
 ## Contents
@@ -163,7 +174,10 @@ converges much faster. Two examples from the code:
 
 * **Z peak:** the dimuon mass² is sampled from a Breit–Wigner shape,
   `M² = M_Z² + M_Z Γ_Z tan(ρ)` with `ρ` uniform, so most points sit right on the
-  resonance ([`src/DrellYan.cpp`](src/DrellYan.cpp)).
+  resonance ([`src/DrellYan.cpp`](src/DrellYan.cpp)). Near the peak this is the same
+  shape as the mass plot at the top of the page; away from it the plot also carries the
+  photon, the interference and the parton densities, which is what makes its two wings
+  differ.
 * **Jets:** the cross section falls like 1/pT⁴, so `1/pT²` is sampled uniformly
   instead of `pT` ([`src/QCDDijet.cpp`](src/QCDDijet.cpp)).
 
@@ -359,7 +373,7 @@ section such as dσ/dM in pb/GeV). Use `scripts/plot.py` to turn them into PNGs.
 | `--quiet` | off | Don't draw text histograms |
 | `--check-pdf` | off | Print the PDF sum rules and exit |
 | `--mmin`, `--mmax` | 60, 120 | Drell–Yan: muon-pair mass window in GeV |
-| `--kt K` | 2 | Drell–Yan: width of the toy sideways kick in GeV (0 = off) |
+| `--kt K` | 2 | Drell–Yan: width of the toy sideways kick in GeV (0 = off); the pT(μμ) histogram spans 0–5K |
 | `--ptmin P` | 50 | Dijets: minimum parton pT in GeV; at least 5, below which α_s(pT) is no longer small |
 | `--ymax Y` | 4.5 | Dijets: maximum \|rapidity\| of each parton |
 
