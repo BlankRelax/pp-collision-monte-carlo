@@ -78,7 +78,8 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     // 4) Enumerate every (initial pair -> final pair) channel with its weight.
     //    Parton "3" is the one at rapidity y3. For identical outgoing partons, summing
     //    over all (y3, y4) counts each configuration twice, hence the factors 1/2.
-    //    The PDFs are evaluated once per beam, all species together, not once per pair.
+    //    The PDFs are evaluated once per beam, all species together, not once per pair,
+    //    and the matrix elements, which depend only on (sh, th, uh), once per event.
     struct Channel { int in1, in2, out3, out4; double w; const char* label; };
     // At most nf + 1 channels per (i, j) pair (gg and q qbar initial states).
     constexpr int kMaxNf = 6, kPartons = 7;
@@ -93,6 +94,13 @@ double QCDDijet::generate(Random& rng, Event& ev) {
         f1[k] = pdf1.xf(partons[k]);
         f2[k] = pdf2.xf(partons[k]);
     }
+    // The nine distinct matrix elements of this event, shared by every flavour pair.
+    // g(p1) q(p2) -> q(p3) g(p4) is qg -> qg with p1 <-> p2, i.e. t <-> u.
+    const double mGG = 0.5 * ME::ggToGG(sh, th, uh), mGGtoQQ = ME::ggToQQbar(sh, th, uh);
+    const double mQG = ME::qgToQG(sh, th, uh), mGQ = ME::qgToQG(sh, uh, th);
+    const double mQQ = 0.5 * ME::qqSame(sh, th, uh), mQQp = ME::qqPrime(sh, th, uh);
+    const double mQQb = ME::qqbarSame(sh, th, uh), mQQbToQpQpb = ME::qqbarToQpQpbar(sh, th, uh);
+    const double mQQbToGG = 0.5 * ME::qqbarToGG(sh, th, uh);
 
     for (int a = 0; a < kPartons; ++a) {
         const int i = partons[a];
@@ -106,25 +114,24 @@ double QCDDijet::generate(Random& rng, Event& ev) {
             const bool gi = i == pdg::gluon, gj = j == pdg::gluon;
 
             if (gi && gj) {
-                add({i, j, 21, 21, lum * 0.5 * ME::ggToGG(sh, th, uh), "gg -> gg"});
-                const double wq = lum * ME::ggToQQbar(sh, th, uh); // per produced flavour
+                add({i, j, 21, 21, lum * mGG, "gg -> gg"});
+                const double wq = lum * mGGtoQQ; // per produced flavour
                 for (int q = 1; q <= nf; ++q) add({i, j, q, -q, wq, "gg -> q qbar"});
             } else if (!gi && gj) {
-                add({i, j, i, 21, lum * ME::qgToQG(sh, th, uh), "qg -> qg"});
+                add({i, j, i, 21, lum * mQG, "qg -> qg"});
             } else if (gi && !gj) {
-                // g(p1) q(p2) -> q(p3) g(p4): same as qg->qg with p1 <-> p2, i.e. t <-> u.
-                add({i, j, j, 21, lum * ME::qgToQG(sh, uh, th), "qg -> qg"});
+                add({i, j, j, 21, lum * mGQ, "qg -> qg"});
             } else if (i == j) {
-                add({i, j, i, j, lum * 0.5 * ME::qqSame(sh, th, uh), "qq -> qq"});
+                add({i, j, i, j, lum * mQQ, "qq -> qq"});
             } else if (i == -j) {
-                add({i, j, i, j, lum * ME::qqbarSame(sh, th, uh), "q qbar -> q qbar"});
-                const double wq = lum * ME::qqbarToQpQpbar(sh, th, uh);
+                add({i, j, i, j, lum * mQQb, "q qbar -> q qbar"});
+                const double wq = lum * mQQbToQpQpb;
                 const int sign = i > 0 ? 1 : -1;
                 for (int q = 1; q <= nf; ++q)
                     if (q != std::abs(i)) add({i, j, sign * q, -sign * q, wq, "q qbar -> q' qbar'"});
-                add({i, j, 21, 21, lum * 0.5 * ME::qqbarToGG(sh, th, uh), "q qbar -> gg"});
+                add({i, j, 21, 21, lum * mQQbToGG, "q qbar -> gg"});
             } else {
-                add({i, j, i, j, lum * ME::qqPrime(sh, th, uh), "qq' -> qq'"});
+                add({i, j, i, j, lum * mQQp, "qq' -> qq'"});
             }
         }
     }

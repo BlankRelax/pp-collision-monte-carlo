@@ -33,6 +33,7 @@ public:
 private:
     const ToyPDF& pdf_;
     DrellYanConfig cfg_;
+    double rhoMin_, rhoMax_; // range of the Breit-Wigner sampling variable for the mass window
 };
 
 } // namespace ppmc

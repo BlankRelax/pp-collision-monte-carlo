@@ -25,11 +25,15 @@ Charges chargesOf(int id) {
     }
 }
 
-} // namespace
+// The angle-independent part of q qbar -> gamma*/Z -> mu- mu+ at partonic energy^2 shat:
+// the squared helicity amplitudes summed over equal (same) and opposite quark and muon
+// helicities, and the overall factor pi alpha^2 / (8 shat Nc). These depend on the
+// flavour only through its charges, so u and c share one set and d, s and b another.
+struct Amplitudes {
+    double same, opposite, norm;
+};
 
-DrellYan::DrellYan(const ToyPDF& pdf, DrellYanConfig cfg) : pdf_(pdf), cfg_(cfg) {}
-
-double DrellYan::dSigmaDCosTheta(int quarkId, double shat, double cosTheta) {
+Amplitudes amplitudes(int quarkId, double shat) {
     const double s2 = SIN2_THETA_W, c2 = 1 - s2;
     const Charges q = chargesOf(quarkId), l = chargesOf(pdg::muon);
 
@@ -53,9 +57,27 @@ double DrellYan::dSigmaDCosTheta(int quarkId, double shat, double cosTheta) {
             (i == j ? same : opposite) += a2;
         }
 
+    return {same, opposite, PI * ALPHA_EM * ALPHA_EM / (8 * shat * N_COLORS)};
+}
+
+// d(sigma)/d(cos theta) from the amplitudes, in GeV^-2 and colour-averaged.
+double dSigmaFrom(const Amplitudes& a, double cosTheta) {
     const double c = cosTheta;
-    return PI * ALPHA_EM * ALPHA_EM / (8 * shat * N_COLORS) *
-           (same * (1 + c) * (1 + c) + opposite * (1 - c) * (1 - c));
+    return a.norm * (a.same * (1 + c) * (1 + c) + a.opposite * (1 - c) * (1 - c));
+}
+
+} // namespace
+
+DrellYan::DrellYan(const ToyPDF& pdf, DrellYanConfig cfg) : pdf_(pdf), cfg_(cfg) {
+    // The ends of the Breit-Wigner variable rho (see generate) follow from the mass
+    // window alone, so they are worked out here once rather than for every event.
+    const double mg = MZ * GAMMA_Z;
+    rhoMin_ = std::atan((cfg_.massMin * cfg_.massMin - MZ * MZ) / mg);
+    rhoMax_ = std::atan((cfg_.massMax * cfg_.massMax - MZ * MZ) / mg);
+}
+
+double DrellYan::dSigmaDCosTheta(int quarkId, double shat, double cosTheta) {
+    return dSigmaFrom(amplitudes(quarkId, shat), cosTheta);
 }
 
 double DrellYan::generate(Random& rng, Event& ev) {
@@ -66,11 +88,9 @@ double DrellYan::generate(Random& rng, Event& ev) {
     //    near the Z peak, where the cross section is largest:
     //       M^2 = MZ^2 + MZ*GZ*tan(rho),  rho uniform.
     const double mg = MZ * GAMMA_Z;
-    const double rhoMin = std::atan((cfg_.massMin * cfg_.massMin - MZ * MZ) / mg);
-    const double rhoMax = std::atan((cfg_.massMax * cfg_.massMax - MZ * MZ) / mg);
-    const double rho = rng.uniform(rhoMin, rhoMax);
+    const double rho = rng.uniform(rhoMin_, rhoMax_);
     const double m2 = MZ * MZ + mg * std::tan(rho);
-    const double jacM2 = (rhoMax - rhoMin) * ((m2 - MZ * MZ) * (m2 - MZ * MZ) + mg * mg) / mg;
+    const double jacM2 = (rhoMax_ - rhoMin_) * ((m2 - MZ * MZ) * (m2 - MZ * MZ) + mg * mg) / mg;
 
     // 2) Rapidity of the dimuon system, uniform over the kinematically allowed range.
     //    tau = x1 x2 = M^2/s and y = 1/2 ln(x1/x2), so dx1 dx2 = dtau dy.
@@ -89,14 +109,17 @@ double DrellYan::generate(Random& rng, Event& ev) {
     //    either proton. If it comes from proton 2 (moving along -z), the angle between
     //    quark and mu- is pi - theta. Each beam's PDFs are evaluated once, as x f(x);
     //    the common factor 1/(x1 x2) that turns them into f(x) goes into the weight.
+    //    The amplitudes are evaluated once per flavour type (d and s share them).
     const ToyPDF::Set pdf1 = pdf_.xfAll(x1), pdf2 = pdf_.xfAll(x2);
+    const Amplitudes upType = amplitudes(pdg::u, m2), downType = amplitudes(pdg::d, m2);
     struct Option { int id1, id2; double w; };
     Option opts[6];
     int nOpt = 0;
     double total = 0;
     for (int q = 1; q <= 3; ++q) {
-        const double wA = pdf1.xf(q) * pdf2.xf(-q) * dSigmaDCosTheta(q, m2, cosTheta);
-        const double wB = pdf1.xf(-q) * pdf2.xf(q) * dSigmaDCosTheta(q, m2, -cosTheta);
+        const Amplitudes& amp = q == pdg::u ? upType : downType;
+        const double wA = pdf1.xf(q) * pdf2.xf(-q) * dSigmaFrom(amp, cosTheta);
+        const double wB = pdf1.xf(-q) * pdf2.xf(q) * dSigmaFrom(amp, -cosTheta);
         opts[nOpt++] = {q, -q, wA};
         opts[nOpt++] = {-q, q, wB};
         total += wA + wB;
