@@ -34,6 +34,15 @@ static bool close(const Vec4& a, const Vec4& b, double absTol) {
            std::abs(a.pz - b.pz) < absTol;
 }
 
+// Composite Simpson rule for the integral of f over [a, b] with n (even) intervals.
+template <typename F>
+static double simpson(F f, double a, double b, int n) {
+    const double h = (b - a) / n;
+    double sum = f(a) + f(b);
+    for (int k = 1; k < n; ++k) sum += (k % 2 ? 4 : 2) * f(a + k * h);
+    return sum * h / 3;
+}
+
 static void testLorentz() {
     std::cout << "Lorentz kinematics\n";
     const Vec4 p(50, 10, -20, 30);
@@ -140,6 +149,79 @@ static void testEvents() {
     check(fresh, "a reused Event is fully reset by generate()");
 }
 
+// Compares a Monte Carlo cross section (the mean of n weights, from their sum and sum of
+// squares) with the value from direct integration, allowing 5 standard errors.
+static void checkAgainstGrid(const std::string& what, double sumW, double sumW2, long n, double grid) {
+    const double mean = sumW / n, err = std::sqrt((sumW2 / n - mean * mean) / n);
+    std::cout << "    (" << what << ": Monte Carlo " << mean << " +- " << err << " pb, grid " << grid << " pb)\n";
+    check(std::abs(mean - grid) < 5 * err && err < 0.02 * grid,
+          what + ": average weight = cross section from direct integration");
+}
+
+static void testCrossSections() {
+    std::cout << "Monte Carlo cross sections vs. direct integration\n";
+    // The average weight of generate() must converge to the cross section. Here the same
+    // formulas are integrated on a grid instead, in other variables than the generators
+    // sample, which checks every Jacobian, phase-space factor and unit conversion in them.
+    ToyPDF pdf;
+    const double sqrtS = 13000, s = sqrtS * sqrtS;
+    const long n = 20000;
+    Random rng(11);
+    Event ev;
+
+    // Drell-Yan, 60 < M < 120 GeV, in ln M^2 and y (the generator uses a Breit-Wigner variable):
+    //   sigma = int dM^2/s dy sum_q [f_q(x1) f_qbar(x2) + f_qbar(x1) f_q(x2)] sigmahat_q(M^2).
+    const double dyGrid = GEV2_TO_PB * simpson([&](double lnM2) {
+        const double m2 = std::exp(lnM2), tau = m2 / s, yMax = -0.5 * std::log(tau);
+        double sigmaHat[4]; // integrated over cos(theta); Simpson is exact for this quadratic
+        for (int q = 1; q <= 3; ++q)
+            sigmaHat[q] = simpson([&](double c) { return DrellYan::dSigmaDCosTheta(q, m2, c); }, -1, 1, 2);
+        const auto dSigmaDy = [&](double y) {
+            const double x1 = std::sqrt(tau) * std::exp(y), x2 = std::sqrt(tau) * std::exp(-y);
+            double sum = 0;
+            for (int q = 1; q <= 3; ++q)
+                sum += (pdf.f(q, x1) * pdf.f(-q, x2) + pdf.f(-q, x1) * pdf.f(q, x2)) * sigmaHat[q];
+            return sum;
+        };
+        return m2 / s * simpson(dSigmaDy, -yMax, yMax, 60); // dM^2 = M^2 d(ln M^2)
+    }, std::log(60.0 * 60.0), std::log(120.0 * 120.0), 200);
+    DrellYan dy(pdf, DrellYanConfig{sqrtS, 60, 120, 2.0});
+    double sumW = 0, sumW2 = 0;
+    for (long i = 0; i < n; ++i) {
+        const double w = dy.generate(rng, ev);
+        sumW += w;
+        sumW2 += w * w;
+    }
+    checkAgainstGrid("Drell-Yan", sumW, sumW2, n, dyGrid);
+
+    // Dijets, gg -> gg only (each event records its subprocess), in ln pT (the generator
+    // uses 1/pT^2); the PDFs vanish for x >= 1, which enforces energy conservation:
+    //   sigma = int dpT^2 dy3 dy4 x1 g(x1) x2 g(x2) pi alpha_s^2 / shat^2 |M|^2 / 2,
+    // where 1/2 is the symmetry factor for two identical gluons in the final state.
+    const DijetConfig jc;
+    const double ggGrid = GEV2_TO_PB * simpson([&](double lnPT) {
+        const double pT = std::exp(lnPT), pT2 = pT * pT, as = QCDDijet::alphaS(pT);
+        const auto dSigma = [&](double y3, double y4) {
+            const double x1 = pT / sqrtS * (std::exp(y3) + std::exp(y4));
+            const double x2 = pT / sqrtS * (std::exp(-y3) + std::exp(-y4));
+            const double sh = x1 * x2 * s, th = -pT2 * (1 + std::exp(y4 - y3)), uh = -pT2 * (1 + std::exp(y3 - y4));
+            return pdf.xf(pdg::gluon, x1) * pdf.xf(pdg::gluon, x2) * PI * as * as / (sh * sh) * 0.5 *
+                   QCDDijet::MatrixElements::ggToGG(sh, th, uh);
+        };
+        const auto overY4 = [&](double y3) { return simpson([&](double y4) { return dSigma(y3, y4); }, -jc.yMax, jc.yMax, 60); };
+        return 2 * pT2 * simpson(overY4, -jc.yMax, jc.yMax, 60); // dpT^2 = 2 pT^2 d(ln pT)
+    }, std::log(jc.pTMin), std::log(jc.sqrtS / 2), 60);
+    QCDDijet jets(pdf, jc);
+    sumW = sumW2 = 0;
+    for (long i = 0; i < n; ++i) {
+        const double w = jets.generate(rng, ev);
+        if (ev.channel != "gg -> gg") continue;
+        sumW += w;
+        sumW2 += w * w;
+    }
+    checkAgainstGrid("Dijets, gg -> gg", sumW, sumW2, n, ggGrid);
+}
+
 static void testQCD() {
     std::cout << "QCD ingredients\n";
     check(close(QCDDijet::alphaS(MZ), ALPHA_S_MZ, 1e-12), "alpha_s(MZ) = 0.118");
@@ -213,6 +295,7 @@ int main() {
     testPDF();
     testDrellYanPeak();
     testEvents();
+    testCrossSections();
     testQCD();
     std::cout << (failures ? "\nSOME TESTS FAILED\n" : "\nAll tests passed.\n");
     return failures ? 1 : 0;

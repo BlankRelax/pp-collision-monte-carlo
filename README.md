@@ -419,6 +419,7 @@ known independently of it:
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
 | Asymmetry | Above the Z peak the μ⁻ prefers the quark direction |
 | Conservation | Four-momentum is conserved in every generated event; a reused event record is fully reset |
+| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan; dijet gg → gg). This checks every Jacobian and phase-space factor |
 | Running α_s | α_s(M_Z) = 0.118 and decreases with energy |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
 
