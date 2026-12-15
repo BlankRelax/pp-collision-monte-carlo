@@ -231,11 +231,14 @@ A_{ij} = Q_q Q_\mu \;+\; \frac{g_i^q\, g_j^\mu}{\sin^2\theta_W \cos^2\theta_W}\;
 \frac{\hat s}{\hat s - M_Z^2 + i M_Z \Gamma_Z}
 $$
 
-The first term is photon exchange and the second is Z exchange. Because the program
-adds them *before* squaring, it reproduces their **interference**, which makes the μ⁻
-slightly prefer the direction of the incoming quark (the *forward–backward asymmetry*,
-visible below). `N_c = 3` is the number of quark colours: a quark and antiquark only
-annihilate if their colours match, which happens 1/3 of the time.
+The first term is photon exchange and the second is Z exchange. The Z couples
+differently to left- and right-handed fermions (g_L ≠ g_R), which makes the μ⁻ slightly
+prefer the direction of the incoming quark: the *forward–backward asymmetry*, visible
+below. Because the program adds the two terms *before* squaring, it also reproduces their
+**interference**, which makes the asymmetry swing with mass, from large and negative
+below the Z peak to large and positive above it. `N_c = 3` is the number of quark
+colours: a quark and antiquark only annihilate if their colours match, which happens
+1/3 of the time.
 
 **Building the event:** the two muons are put back-to-back in the pair's rest frame,
 each with energy M/2, at angles (θ*, φ). Then a Lorentz boost carries them to the lab
@@ -243,8 +246,11 @@ frame, where the pair moves along the beam with rapidity `y`.
 
 <p align="center"><img src="docs/images/dy_costheta.png" width="60%" alt="Forward-backward asymmetry"></p>
 
-*The (1 + cos²θ) shape comes from spin conservation. The tilt to the right is the
-γ/Z interference, the same effect LEP and the LHC use to measure sin²θ_W.*
+*The (1 + cos²θ) shape comes from spin conservation. The tilt to the right comes from
+the Z's different couplings to left- and right-handed fermions, the effect LEP and the
+LHC use to measure sin²θ_W. Over this 60–120 GeV window the γ/Z interference, negative
+below the peak and positive above it, reduces the tilt: Z exchange alone would give
+A_FB ≈ 0.09 instead of 0.07.*
 
 ### Step 2b — Dijets: parton + parton → parton + parton ([`src/QCDDijet.cpp`](src/QCDDijet.cpp))
 
@@ -277,8 +283,11 @@ outgoing partons.
 <img src="docs/images/dijet_chi.png" width="48%" alt="Dijet chi distribution"></p>
 
 *Left: the jet rate falls by four orders of magnitude between 50 and 400 GeV. Right:
-χ = exp|y₁ − y₂| is the variable experiments use to look for new physics. Pure QCD
-(Rutherford-like scattering of gluons) peaks at large χ, i.e. small scattering angles.*
+χ = exp|y₁ − y₂| is the variable experiments use to look for new physics. At a fixed
+dijet mass, QCD's Rutherford-like scattering gives a nearly flat dσ/dχ, and new physics
+would show up as an excess at small χ (wide angles). This plot sums over all masses: a
+pair with p_T > 50 GeV at large χ must be heavy, since M = p_T(√χ + 1/√χ), and heavy
+pairs are rarer, so the curve falls.*
 
 ### Step 3 — Analysis ([`src/main.cpp`](src/main.cpp))
 
