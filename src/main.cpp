@@ -17,6 +17,7 @@
 #include <functional>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -53,7 +54,7 @@ cross section plus histograms of the produced particles.
 General options
   --process NAME   dy     Drell-Yan: q qbar -> gamma*/Z -> mu+ mu-   (default)
                    dijet  QCD 2->2 scattering of quarks and gluons
-  --events N       number of collisions to simulate            (default 200000)
+  --events N       number of collisions, e.g. 100000 or 1e5    (default 200000)
   --seed S         random seed; same seed -> same results       (default 12345)
   --sqrts E        proton-proton collision energy in GeV        (default 13000)
   --out DIR        directory for the CSV histogram files        (default output)
@@ -78,8 +79,9 @@ Examples
 )";
 }
 
-// Parses all of `text` as a T, so "1e5" or "abc" given to --events, or "10x" given to
-// anything, are reported as errors instead of being truncated or crashing the program.
+// Parses all of `text` as a T, so "abc" or "10x" are reported as errors instead of being
+// truncated or crashing the program. Event counts are often written as 1e6, so a long is
+// read through a double and must come out a whole number that fits.
 template <typename T>
 T parseNumber(const std::string& option, const std::string& text) {
     std::size_t used = 0;
@@ -92,7 +94,10 @@ T parseNumber(const std::string& option, const std::string& text) {
         } else if constexpr (std::is_same_v<T, int>) {
             value = std::stoi(text, &used);
         } else if constexpr (std::is_same_v<T, long>) {
-            value = std::stol(text, &used);
+            const double d = std::stod(text, &used);
+            const double limit = std::ldexp(1.0, std::numeric_limits<long>::digits); // 2^63
+            ok = ok && std::isfinite(d) && d == std::trunc(d) && d >= -limit && d < limit;
+            value = ok ? static_cast<long>(d) : 0;
         } else {
             static_assert(std::is_same_v<T, unsigned long long>);
             ok = ok && text.find('-') == std::string::npos; // stoull silently wraps "-1"
@@ -106,10 +111,12 @@ T parseNumber(const std::string& option, const std::string& text) {
 }
 
 bool parseArgsOrThrow(int argc, char** argv, Options& o) {
+    std::vector<std::string> given; // the options on the command line, to warn about unused ones
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
+        given.push_back(a);
         auto next = [&]() -> std::string {
-            if (i + 1 >= argc) { std::cerr << "missing value for " << a << "\n"; std::exit(1); }
+            if (i + 1 >= argc) throw std::invalid_argument("missing value for " + a + " (try --help)");
             return argv[++i];
         };
         if (a == "--help" || a == "-h") { printUsage(); std::exit(0); }
@@ -128,12 +135,24 @@ bool parseArgsOrThrow(int argc, char** argv, Options& o) {
         else if (a == "--check-pdf") o.checkPdf = true;
         else { std::cerr << "unknown option " << a << " (try --help)\n"; return false; }
     }
+    if (o.checkPdf) return true; // uses none of the run options, so there is nothing more to check
     if (o.process != "dy" && o.process != "dijet") {
         std::cerr << "unknown process '" << o.process << "' (use dy or dijet)\n";
         return false;
     }
+    // Options of the other process are not used; say so rather than let a forgotten
+    // --process run the wrong simulation in silence.
+    static const std::map<std::string, std::string> processOf = {
+        {"--mmin", "dy"}, {"--mmax", "dy"}, {"--kt", "dy"}, {"--ptmin", "dijet"}, {"--ymax", "dijet"}};
+    for (const std::string& g : given) {
+        const auto it = processOf.find(g);
+        if (it != processOf.end() && it->second != o.process)
+            std::cerr << "warning: " << g << " is a " << (it->second == "dy" ? "Drell-Yan" : "dijet")
+                      << " option and is ignored for --process " << o.process << "\n";
+    }
     if (o.events <= 0) { std::cerr << "--events must be positive\n"; return false; }
     if (o.sqrtS <= 0) { std::cerr << "--sqrts must be positive\n"; return false; }
+    if (o.show < 0) { std::cerr << "--show must not be negative\n"; return false; }
     // Only check the options of the process being run: the Drell-Yan defaults must not
     // stop a low-energy dijet run, nor the dijet defaults a low-energy Drell-Yan run.
     if (o.process == "dy" && (o.massMin <= 0 || o.massMax <= o.massMin || o.massMax >= o.sqrtS)) {
@@ -379,8 +398,9 @@ int main(int argc, char** argv) {
     std::cout << " Points inside phase space: " << 100.0 * stats.nonZero / stats.n << " %\n";
     std::cout << " Weight efficiency <w>/max: " << sigma / stats.maxW
               << "   (fraction kept if you unweighted the events)\n";
-    std::cout << " Run time                 : " << std::setprecision(3) << seconds << " s  ("
-              << std::setprecision(3) << stats.n / seconds / 1e6 << " M events/s)\n";
+    std::cout << " Run time                 : " << std::setprecision(3) << seconds << " s";
+    if (seconds > 0) std::cout << "  (" << std::setprecision(3) << stats.n / seconds / 1e6 << " M events/s)";
+    std::cout << "\n";
 
     if (!opt.quiet)
         for (const auto& pl : plots) pl.hist.printASCII(std::cout, pl.yLabel);

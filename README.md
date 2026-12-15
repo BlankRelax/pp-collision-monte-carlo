@@ -351,7 +351,7 @@ section such as dσ/dM in pb/GeV). Use `scripts/plot.py` to turn them into PNGs.
 | Option | Default | Meaning |
 |---|---|---|
 | `--process dy\|dijet` | `dy` | Which collision to simulate |
-| `--events N` | 200000 | Number of events. Error shrinks like 1/√N |
+| `--events N` | 200000 | Number of events, as an integer or in exponent form (`1e6`). Error shrinks like 1/√N |
 | `--seed S` | 12345 | Random seed. Same seed → identical results, with any compiler on any platform |
 | `--sqrts E` | 13000 | Proton–proton collision energy in GeV (LHC: 7000, 8000, 13000, 13600) |
 | `--out DIR` | `output` | Where to write the CSV histograms |
@@ -362,6 +362,10 @@ section such as dσ/dM in pb/GeV). Use `scripts/plot.py` to turn them into PNGs.
 | `--kt K` | 2 | Drell–Yan: width of the toy sideways kick in GeV (0 = off) |
 | `--ptmin P` | 50 | Dijets: minimum parton pT in GeV; at least 5, below which α_s(pT) is no longer small |
 | `--ymax Y` | 4.5 | Dijets: maximum \|rapidity\| of each parton |
+
+An option that belongs to the other process is ignored with a warning (so a forgotten
+`--process dijet` does not go unnoticed), a missing or malformed value is an error, and
+`--check-pdf` needs none of the run options.
 
 Things to try:
 

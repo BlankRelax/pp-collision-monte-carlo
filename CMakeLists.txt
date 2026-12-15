@@ -44,3 +44,24 @@ add_test(NAME cli_ptmin_too_low COMMAND ppmc --process dijet --ptmin 0.05)
 set_tests_properties(cli_ptmin_too_low PROPERTIES
   PASS_REGULAR_EXPRESSION "--ptmin must be at least"
   FAIL_REGULAR_EXPRESSION "Results")
+
+# Command-line validation: a negative --show and an option without its value are errors
+# reported through the normal path, --events accepts exponent form, --check-pdf runs
+# without the run options, and an option of the other process draws a warning.
+add_test(NAME cli_show_negative COMMAND ppmc --show -1)
+set_tests_properties(cli_show_negative PROPERTIES
+  PASS_REGULAR_EXPRESSION "--show must not be negative"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_missing_value COMMAND ppmc --out)
+set_tests_properties(cli_missing_value PROPERTIES
+  PASS_REGULAR_EXPRESSION "missing value for --out"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_events_exponent COMMAND ppmc --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_events_exponent PROPERTIES PASS_REGULAR_EXPRESSION "Events  : 1000 ")
+add_test(NAME cli_check_pdf_only COMMAND ppmc --check-pdf --mmin 200)
+set_tests_properties(cli_check_pdf_only PROPERTIES
+  PASS_REGULAR_EXPRESSION "PDF sum rules"
+  FAIL_REGULAR_EXPRESSION "need 0 <")
+add_test(NAME cli_ignored_option COMMAND ppmc --process dijet --kt 5 --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_ignored_option PROPERTIES
+  PASS_REGULAR_EXPRESSION "warning: --kt is a Drell-Yan option and is ignored for --process dijet")
