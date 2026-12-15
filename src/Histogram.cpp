@@ -50,6 +50,9 @@ void Histogram::writeCSV(const std::string& path, const std::string& yLabel) con
     for (int k = 0; k < n_; ++k)
         out << lo_ + k * width_ << "," << lo_ + (k + 1) * width_ << "," << sumW_[k] / width_ << ","
             << std::sqrt(sumW2_[k]) / width_ << "\n";
+    // Buffered output only reaches the disk here, so this is where e.g. a full disk shows up.
+    out.close();
+    if (!out) throw std::runtime_error("error writing " + path);
 }
 
 void Histogram::printASCII(std::ostream& os, const std::string& yLabel, int width) const {

@@ -30,3 +30,10 @@ enable_testing()
 add_executable(test_physics tests/test_physics.cpp)
 target_link_libraries(test_physics PRIVATE ppmc_core)
 add_test(NAME physics COMMAND test_physics)
+
+# An --out path that cannot be a directory (here an existing file) must be reported
+# before any events are generated, not crash the program after the run.
+add_test(NAME cli_bad_output_dir COMMAND ppmc --out ${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt)
+set_tests_properties(cli_bad_output_dir PROPERTIES
+  PASS_REGULAR_EXPRESSION "cannot create output directory"
+  FAIL_REGULAR_EXPRESSION "Results")

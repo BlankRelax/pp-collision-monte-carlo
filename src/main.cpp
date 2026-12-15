@@ -22,6 +22,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <type_traits>
 #include <vector>
 
@@ -155,6 +156,17 @@ bool parseArgs(int argc, char** argv, Options& o) {
     }
 }
 
+// Creates the CSV output directory if needed. Called before the run, so that a bad
+// --out (an existing file, an empty path, ...) is reported at once instead of after
+// all the events have been generated.
+bool makeOutputDir(const std::string& dir) {
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (!ec && !std::filesystem::is_directory(dir, ec)) ec = std::make_error_code(std::errc::not_a_directory);
+    if (ec) std::cerr << "cannot create output directory '" << dir << "': " << ec.message() << "\n";
+    return !ec;
+}
+
 std::string particleName(int id) {
     static const std::map<int, std::string> names = {
         {1, "d"}, {2, "u"}, {3, "s"}, {4, "c"}, {5, "b"}, {-1, "dbar"}, {-2, "ubar"}, {-3, "sbar"},
@@ -232,6 +244,7 @@ int main(int argc, char** argv) {
         pdf.printSumRules(std::cout);
         return 0;
     }
+    if (!makeOutputDir(opt.outDir)) return 1;
 
     Random rng(opt.seed);
     std::unique_ptr<Process> process;
@@ -364,8 +377,12 @@ int main(int argc, char** argv) {
     if (!opt.quiet)
         for (const auto& pl : plots) pl.hist.printASCII(std::cout, pl.yLabel);
 
-    std::filesystem::create_directories(opt.outDir);
-    for (const auto& pl : plots) pl.hist.writeCSV((std::filesystem::path(opt.outDir) / pl.file).string(), pl.yLabel);
+    try {
+        for (const auto& pl : plots) pl.hist.writeCSV((std::filesystem::path(opt.outDir) / pl.file).string(), pl.yLabel);
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << "\n";
+        return 1;
+    }
     std::cout << "\nHistograms written to " << opt.outDir << "/ as CSV (plot them with scripts/plot.py).\n";
     return 0;
 }
