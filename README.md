@@ -435,7 +435,7 @@ known independently of it:
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
 | Asymmetry | Above the Z peak the μ⁻ prefers the quark direction |
 | Conservation | Four-momentum is conserved in every generated event; a reused event record is fully reset |
-| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan; dijets gg → gg, qg → qg and qq → qq). This checks every Jacobian, phase-space factor and identical-parton factor of ½ |
+| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan; dijets gg → gg, qg → qg and qq → qq). This checks every Jacobian and phase-space factor, and the identical-parton factors of ½ in gg → gg and qq → qq |
 | Running α_s | α_s(M_Z) = 0.118 and decreases with energy |
 | Matrix elements | All eight 2 → 2 formulas give the exact fractions worked out by hand from Ellis–Stirling–Webber Table 7.1 at two (ŝ, t̂, û) points (e.g. gg → gg = 243/8 at 90°), so a wrong coefficient, colour factor or sign anywhere fails |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
