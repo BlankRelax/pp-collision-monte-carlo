@@ -314,7 +314,7 @@ A default run prints something like this (abridged):
 
 --- First few events (lab frame, GeV) ---
   Event 0:  u ubar -> gamma*/Z -> mu mu
-    weight = 1.207e+03 pb,  x1 = 0.00259,  x2 = 0.01874,  Q = 90.61 GeV
+    weight = 1.206e+03 pb,  x1 = 0.00259,  x2 = 0.01874,  Q = 90.61 GeV
     name  status             E        px        py         pz       pT       y
     ubar  in             16.85      0.00      0.00      16.85     0.00
     u     in            121.79      0.00      0.00    -121.79     0.00
@@ -327,7 +327,7 @@ A default run prints something like this (abridged):
  Total cross section     : 1.065 +- 0.0014 nb
  Seen by a detector      : 428.3 +- 1.4 pb   (both muons pT > 25 GeV, |eta| < 2.5)
  Detector acceptance     : 40.2 %
- Forward-backward asym.  : A_FB = 0.07007
+ Forward-backward asym.  : A_FB = 0.07006
  Expected events in 140 fb^-1 (LHC Run 2): 5.996e+07
 ```
 
@@ -513,7 +513,7 @@ Each of these is a good extension project.
 * A. Buckley et al., "General-purpose event generators for LHC physics", *Physics Reports* 504 (2011) 145, [arXiv:1101.2599](https://arxiv.org/abs/1101.2599). How the real generators work.
 * T. Sjöstrand, "Monte Carlo Event Generation for LHC", [CERN lecture notes](https://arxiv.org/abs/hep-ph/0611247).
 * M.D. Schwartz, *Quantum Field Theory and the Standard Model* (Cambridge, 2014). Chapter on e⁺e⁻ → μ⁺μ⁻ and the Z.
-* [Particle Data Group](https://pdg.lbl.gov/): reference values for every constant in `Constants.h`.
+* [Particle Data Group](https://pdg.lbl.gov/): reference values for every constant in `Constants.h`. The Z mass and width used here, M_Z = 91.1879 GeV and Γ_Z = 2.4955 GeV, are those of the 2026 *Review of Particle Physics*.
 
 ## License
 

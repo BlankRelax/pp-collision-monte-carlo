@@ -37,7 +37,10 @@ double DrellYan::dSigmaDCosTheta(int quarkId, double shat, double cosTheta) {
     const double gq[2] = {q.t3 - q.q * s2, -q.q * s2}; // [L, R]
     const double gl[2] = {l.t3 - l.q * s2, -l.q * s2};
 
-    // Z propagator relative to the photon one, with a fixed-width Breit-Wigner.
+    // Z propagator relative to the photon one, with a fixed-width Breit-Wigner. The PDG
+    // defines MZ and GAMMA_Z through a Breit-Wigner with an s-dependent width; used in
+    // this fixed-width form the pole sits GAMMA_Z^2 / (2 MZ) = 34 MeV higher, far below
+    // anything the toy resolves.
     const std::complex<double> chi =
         shat / std::complex<double>(shat - MZ * MZ, MZ * GAMMA_Z) / (s2 * c2);
 
