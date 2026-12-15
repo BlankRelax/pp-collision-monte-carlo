@@ -431,13 +431,16 @@ known independently of it:
 | Histograms | Values land in the right bin, underflow or overflow; NaN is counted as overflow instead of corrupting memory |
 | Lorentz boosts | Boosts preserve mass, are reversible, and shift rapidity additively |
 | PDF sum rules | 2 up quarks, 1 down quark, 100 % of momentum |
-| Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ_qq Γ_μμ / (N_c M_Z² Γ_Z²) to 1 % |
+| Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ_qq Γ_μμ / (N_c M_Z² Γ_Z²) to 1 %, for an up-type and a down-type quark (the only place the d-quark Z couplings are checked) |
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
 | Asymmetry | Above the Z peak the μ⁻ prefers the quark direction |
 | Conservation | Four-momentum is conserved in every generated event; a reused event record is fully reset |
-| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan; dijet gg → gg). This checks every Jacobian and phase-space factor |
+| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan; dijets gg → gg, qg → qg and qq → qq). This checks every Jacobian, phase-space factor and identical-parton factor of ½ |
 | Running α_s | α_s(M_Z) = 0.118 and decreases with energy |
+| Matrix elements | All eight 2 → 2 formulas give the exact fractions worked out by hand from Ellis–Stirling–Webber Table 7.1 at two (ŝ, t̂, û) points (e.g. gg → gg = 243/8 at 90°), so a wrong coefficient, colour factor or sign anywhere fails |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
+| Beam assignment | In qg → qg the outgoing quark comes out on the side of the beam it came from (t-channel gluon exchange). This is the only visible effect of the t̂ ↔ û swap for a gluon from beam 1, which leaves the cross section unchanged |
+| Command line | A `--ptmin` below 5 GeV, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options; an option of the other process draws a warning |
 
 **Comparison with real LHC measurements** (√s = 13 TeV):
 

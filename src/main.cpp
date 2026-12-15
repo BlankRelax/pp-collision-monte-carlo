@@ -54,7 +54,7 @@ cross section plus histograms of the produced particles.
 General options
   --process NAME   dy     Drell-Yan: q qbar -> gamma*/Z -> mu+ mu-   (default)
                    dijet  QCD 2->2 scattering of quarks and gluons
-  --events N       number of collisions, e.g. 100000 or 1e5    (default 200000)
+  --events N       number of collisions, e.g. 100000 or 1e5     (default 200000)
   --seed S         random seed; same seed -> same results       (default 12345)
   --sqrts E        proton-proton collision energy in GeV        (default 13000)
   --out DIR        directory for the CSV histogram files        (default output)
@@ -69,7 +69,7 @@ Drell-Yan options
   --kt K           width of toy transverse kick to the Z, GeV    (default 2)
 
 Dijet options
-  --ptmin P        minimum parton pT, GeV; must be at least 5  (default 50)
+  --ptmin P        minimum parton pT, GeV; must be at least 5    (default 50)
   --ymax Y         maximum |rapidity| of each parton             (default 4.5)
 
 Examples
