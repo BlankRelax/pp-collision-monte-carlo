@@ -58,37 +58,50 @@ double ToyPDF::xf(int id, double x) const {
 
 double ToyPDF::f(int id, double x) const { return x > 0 ? xf(id, x) / x : 0; }
 
-double ToyPDF::integrate(int id, bool momentum) const {
-    // Substitute x = e^t so the small-x region is sampled densely; then
-    // dx = x dt and the integrand becomes x f(x) (number) or x^2 f(x) (momentum).
-    const double tMin = std::log(1e-12);
+namespace {
+
+// integral_0^1 g(x) dx by Simpson's rule after the substitution x = e^t, which samples
+// the small-x region densely. Then dx = x dt, so the caller supplies x g(x). Below
+// x = 1e-16 the integrands here are all smaller than 1e-7 of their integral.
+template <typename XG>
+double integrateDx(XG xg) {
+    const double tMin = std::log(1e-16);
     const int n = 200000; // even, for Simpson's rule
     const double h = -tMin / n;
     double sum = 0;
     for (int k = 0; k <= n; ++k) {
         const double x = std::exp(tMin + k * h);
-        const double val = momentum ? x * xf(id, x) : xf(id, x);
         const double coeff = (k == 0 || k == n) ? 1 : (k % 2 ? 4 : 2);
-        sum += coeff * val;
+        sum += coeff * xg(x);
     }
     return sum * h / 3;
 }
 
+} // namespace
+
+double ToyPDF::integrateValence(int q) const {
+    // x (f_q - f_qbar) = x f_q - x f_qbar: the sea cancels pointwise, so the integrand
+    // stays finite at small x where each term on its own would not be integrable.
+    return integrateDx([&](double x) { return xf(q, x) - xf(-q, x); });
+}
+
+double ToyPDF::integrateMomentum(int id) const {
+    return integrateDx([&](double x) { return x * xf(id, x); });
+}
+
 void ToyPDF::printSumRules(std::ostream& os) const {
-    const auto num = [&](int id) { return integrate(id, false); };
-    const auto mom = [&](int id) { return integrate(id, true); };
     const int ids[] = {pdg::u, pdg::d, -pdg::u, -pdg::d, pdg::s, -pdg::s, pdg::gluon};
     const char* names[] = {"u", "d", "ubar", "dbar", "s", "sbar", "g"};
 
     os << std::fixed << std::setprecision(4);
     os << "Toy proton PDF sum rules (numerical integration)\n";
-    os << "  integral (u - ubar) dx = " << num(pdg::u) - num(-pdg::u) << "   (expected 2)\n";
-    os << "  integral (d - dbar) dx = " << num(pdg::d) - num(-pdg::d) << "   (expected 1)\n";
-    os << "  integral (s - sbar) dx = " << num(pdg::s) - num(-pdg::s) << "   (expected 0)\n";
+    os << "  integral (u - ubar) dx = " << integrateValence(pdg::u) << "   (expected 2)\n";
+    os << "  integral (d - dbar) dx = " << integrateValence(pdg::d) << "   (expected 1)\n";
+    os << "  integral (s - sbar) dx = " << integrateValence(pdg::s) << "   (expected 0)\n";
     os << "\n  Momentum fraction carried by each parton species:\n";
     double total = 0;
     for (int i = 0; i < 7; ++i) {
-        const double m = mom(ids[i]);
+        const double m = integrateMomentum(ids[i]);
         total += m;
         os << "    " << std::setw(5) << names[i] << " : " << m << "\n";
     }

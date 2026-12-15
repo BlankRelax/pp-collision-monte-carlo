@@ -430,7 +430,7 @@ known independently of it:
 | Random numbers | Same seed gives the same stream, built only from the standard-defined Mersenne Twister output (so it is identical across compilers); uniforms in [0, 1); Gaussians with mean 0, variance 1 |
 | Histograms | Values land in the right bin, underflow or overflow; NaN is counted as overflow instead of corrupting memory |
 | Lorentz boosts | Boosts preserve mass, are reversible, and shift rapidity additively |
-| PDF sum rules | 2 up quarks, 1 down quark, 100 % of momentum |
+| PDF sum rules | 2 net up quarks, 1 net down quark, no net strangeness and 100 % of the momentum, each to 10⁻⁶. The valence differences u − ū and d − d̄ are integrated as differences: on their own the sea and gluon number densities grow like x^(a−1) with a < 0 and have no finite integral |
 | Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ_qq Γ_μμ / (N_c M_Z² Γ_Z²) to 1 %, for an up-type and a down-type quark (the only place the d-quark Z couplings are checked) |
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
 | Asymmetry | Above the Z peak the μ⁻ prefers the quark direction |

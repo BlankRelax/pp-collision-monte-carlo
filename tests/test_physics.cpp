@@ -59,13 +59,17 @@ static void testLorentz() {
 static void testPDF() {
     std::cout << "Parton distribution sum rules\n";
     ToyPDF pdf;
-    const double uVal = pdf.integrate(pdg::u, false) - pdf.integrate(-pdg::u, false);
-    const double dVal = pdf.integrate(pdg::d, false) - pdf.integrate(-pdg::d, false);
+    // The valence differences are integrated as differences, so these are genuine
+    // 1e-6 checks of the normalisations, not cancellations of two cutoff artefacts.
+    const double uVal = pdf.integrateValence(pdg::u);
+    const double dVal = pdf.integrateValence(pdg::d);
+    const double sVal = pdf.integrateValence(pdg::s);
     double momentum = 0;
-    for (int id : {1, 2, 3, -1, -2, -3, 21}) momentum += pdf.integrate(id, true);
-    check(close(uVal, 2.0, 1e-3), "proton contains 2 net up quarks");
-    check(close(dVal, 1.0, 1e-3), "proton contains 1 net down quark");
-    check(close(momentum, 1.0, 1e-3), "partons carry 100% of the proton momentum");
+    for (int id : {1, 2, 3, -1, -2, -3, 21}) momentum += pdf.integrateMomentum(id);
+    check(close(uVal, 2.0, 1e-6), "proton contains 2 net up quarks (1e-6)");
+    check(close(dVal, 1.0, 1e-6), "proton contains 1 net down quark (1e-6)");
+    check(std::abs(sVal) < 1e-9, "proton has no net strangeness");
+    check(close(momentum, 1.0, 1e-6), "partons carry 100% of the proton momentum (1e-6)");
     check(pdf.f(pdg::c, 0.1) == 0 && pdf.f(pdg::gluon, 1.0) == 0, "no charm, and nothing at x = 1");
 }
 

@@ -27,8 +27,13 @@ public:
 
     // Numerically integrates the PDFs and prints the sum rules as a self-check.
     void printSumRules(std::ostream& os) const;
-    // Numerical integral of f_i (number) or x f_i (momentum) over 0 < x < 1.
-    double integrate(int id, bool momentum) const;
+    // Numerical integral of the valence combination f_q - f_qbar over 0 < x < 1, for
+    // q = d, u or s. Only this difference has a finite number integral: the sea and
+    // gluon number densities grow like x^(a-1) with a < 0 and are not integrable at
+    // x -> 0, so the difference is formed under the integral, never after it.
+    double integrateValence(int q) const;
+    // Numerical integral of the momentum density x f_i over 0 < x < 1.
+    double integrateMomentum(int id) const;
 
 private:
     double uValence(double x) const; // x u_v(x)
