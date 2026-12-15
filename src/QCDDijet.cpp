@@ -59,14 +59,16 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     const double y4 = rng.uniform(-cfg_.yMax, cfg_.yMax);
     const double jacY = (2 * cfg_.yMax) * (2 * cfg_.yMax);
 
-    // 3) Momentum conservation fixes the incoming momentum fractions.
-    const double x1 = pT / cfg_.sqrtS * (std::exp(y3) + std::exp(y4));
-    const double x2 = pT / cfg_.sqrtS * (std::exp(-y3) + std::exp(-y4));
+    // 3) Momentum conservation fixes the incoming momentum fractions. One exponential
+    //    per rapidity serves x1, x2, the Mandelstam variables and the four-momenta.
+    const double e3 = std::exp(y3), e4 = std::exp(y4), i3 = 1 / e3, i4 = 1 / e4;
+    const double x1 = pT / cfg_.sqrtS * (e3 + e4);
+    const double x2 = pT / cfg_.sqrtS * (i3 + i4);
     if (x1 >= 1 || x2 >= 1) return 0; // not enough energy in the protons
 
     const double sh = x1 * x2 * s;
-    const double th = -pT2 * (1 + std::exp(y4 - y3));
-    const double uh = -pT2 * (1 + std::exp(y3 - y4));
+    const double th = -pT2 * (1 + e4 * i3); // 1 + exp(y4 - y3)
+    const double uh = -pT2 * (1 + e3 * i4); // 1 + exp(y3 - y4)
 
     // d(sigma)/(dy3 dy4 dpT^2) = sum_ij x1 f_i(x1) x2 f_j(x2) * dsigma_hat/dt,
     // with dsigma_hat/dt = pi alpha_s^2 / s^2 * (|M|^2 / g^4).
@@ -76,7 +78,7 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     // 4) Enumerate every (initial pair -> final pair) channel with its weight.
     //    Parton "3" is the one at rapidity y3. For identical outgoing partons, summing
     //    over all (y3, y4) counts each configuration twice, hence the factors 1/2.
-    //    The PDFs are evaluated once per parton species and beam, not once per pair.
+    //    The PDFs are evaluated once per beam, all species together, not once per pair.
     struct Channel { int in1, in2, out3, out4; double w; const char* label; };
     // At most nf + 1 channels per (i, j) pair (gg and q qbar initial states).
     constexpr int kMaxNf = 6, kPartons = 7;
@@ -85,10 +87,11 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     const auto add = [&](const Channel& c) { chans[nChans++] = c; };
     const int partons[kPartons] = {-3, -2, -1, 1, 2, 3, pdg::gluon};
     const int nf = std::min(cfg_.nfFinal, kMaxNf);
+    const ToyPDF::Set pdf1 = pdf_.xfAll(x1), pdf2 = pdf_.xfAll(x2);
     double f1[kPartons], f2[kPartons];
     for (int k = 0; k < kPartons; ++k) {
-        f1[k] = pdf_.xf(partons[k], x1);
-        f2[k] = pdf_.xf(partons[k], x2);
+        f1[k] = pdf1.xf(partons[k]);
+        f2[k] = pdf2.xf(partons[k]);
     }
 
     for (int a = 0; a < kPartons; ++a) {
@@ -140,14 +143,15 @@ double QCDDijet::generate(Random& rng, Event& ev) {
         r -= chans[k].w;
     }
 
-    // 6) Four-momenta. The outgoing partons are back-to-back in the transverse plane.
+    // 6) Four-momenta. The outgoing partons are back-to-back in the transverse plane;
+    //    E = pT cosh y and pz = pT sinh y are written out through the exponentials.
     const double phi = rng.uniform(0, 2 * PI);
     const double cx = pT * std::cos(phi), cy = pT * std::sin(phi);
     const double halfSqrtS = cfg_.sqrtS / 2;
     ev.particles.push_back({chosen->in1, -1, Vec4(x1 * halfSqrtS, 0, 0, x1 * halfSqrtS)});
     ev.particles.push_back({chosen->in2, -1, Vec4(x2 * halfSqrtS, 0, 0, -x2 * halfSqrtS)});
-    ev.particles.push_back({chosen->out3, 1, Vec4(pT * std::cosh(y3), cx, cy, pT * std::sinh(y3))});
-    ev.particles.push_back({chosen->out4, 1, Vec4(pT * std::cosh(y4), -cx, -cy, pT * std::sinh(y4))});
+    ev.particles.push_back({chosen->out3, 1, Vec4(pT * 0.5 * (e3 + i3), cx, cy, pT * 0.5 * (e3 - i3))});
+    ev.particles.push_back({chosen->out4, 1, Vec4(pT * 0.5 * (e4 + i4), -cx, -cy, pT * 0.5 * (e4 - i4))});
 
     ev.weight = weight;
     ev.channel = chosen->label;

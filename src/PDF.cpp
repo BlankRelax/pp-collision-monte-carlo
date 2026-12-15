@@ -37,24 +37,38 @@ ToyPDF::ToyPDF() {
     nG_ = gluonMomentum / betaFn(G_A + 1, G_B + 1);
 }
 
-double ToyPDF::uValence(double x) const { return nUv_ * std::pow(x, UV_A) * std::pow(1 - x, UV_B); }
-double ToyPDF::dValence(double x) const { return nDv_ * std::pow(x, DV_A) * std::pow(1 - x, DV_B); }
-double ToyPDF::sea(double x) const { return nSea_ * std::pow(x, SEA_A) * std::pow(1 - x, SEA_B); }
-double ToyPDF::gluon(double x) const { return nG_ * std::pow(x, G_A) * std::pow(1 - x, G_B); }
+// The exponents let one evaluation serve all four shapes without a std::pow per shape:
+// x^0.5 is a square root, x^-0.3 is shared by the sea and the gluon, and the integer
+// powers of (1 - x) are products. These checks pin the shortcuts to the constants.
+static_assert(UV_A == 0.5 && DV_A == 0.5, "the valence x^a is evaluated as sqrt(x)");
+static_assert(SEA_A == G_A, "the sea and gluon x^a are evaluated once");
+static_assert(UV_B == 3 && DV_B == 4 && SEA_B == 8 && G_B == 5, "the (1 - x)^b are built by multiplication");
 
-double ToyPDF::xf(int id, double x) const {
-    if (x <= 0 || x >= 1) return 0;
+ToyPDF::Set ToyPDF::xfAll(double x) const {
+    if (x <= 0 || x >= 1) return {0, 0, 0, 0};
+    const double omx = 1 - x, omx2 = omx * omx, omx4 = omx2 * omx2;
+    const double sqrtX = std::sqrt(x);      // x^0.5
+    const double xSea = std::pow(x, SEA_A); // x^-0.3
+    return {nUv_ * sqrtX * omx2 * omx,  // (1 - x)^3
+            nDv_ * sqrtX * omx4,        // (1 - x)^4
+            nSea_ * xSea * omx4 * omx4, // (1 - x)^8
+            nG_ * xSea * omx4 * omx};   // (1 - x)^5
+}
+
+double ToyPDF::Set::xf(int id) const {
     switch (id) {
-    case pdg::u: return uValence(x) + sea(x);
-    case pdg::d: return dValence(x) + sea(x);
+    case pdg::u: return uv + sea;
+    case pdg::d: return dv + sea;
     case -pdg::u:
     case -pdg::d:
     case pdg::s:
-    case -pdg::s: return sea(x);
-    case pdg::gluon: return gluon(x);
+    case -pdg::s: return sea;
+    case pdg::gluon: return g;
     default: return 0;
     }
 }
+
+double ToyPDF::xf(int id, double x) const { return xfAll(x).xf(id); }
 
 double ToyPDF::f(int id, double x) const { return x > 0 ? xf(id, x) / x : 0; }
 

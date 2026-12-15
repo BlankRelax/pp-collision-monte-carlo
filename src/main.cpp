@@ -328,9 +328,10 @@ int main(int argc, char** argv) {
             const double w = ev.weight;
             plots[0].hist.fill(j1.pT(), w);
             plots[1].hist.fill((j1 + j2).m(), w);
-            plots[2].hist.fill(j1.rapidity(), w);
-            plots[2].hist.fill(j2.rapidity(), w);
-            plots[3].hist.fill(std::exp(std::abs(j1.rapidity() - j2.rapidity())), w);
+            const double y1 = j1.rapidity(), y2 = j2.rapidity();
+            plots[2].hist.fill(y1, w);
+            plots[2].hist.fill(y2, w);
+            plots[3].hist.fill(std::exp(std::abs(y1 - y2)), w);
             channelXsec[ev.channel] += w;
         };
     }

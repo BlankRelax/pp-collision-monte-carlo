@@ -77,8 +77,9 @@ double DrellYan::generate(Random& rng, Event& ev) {
     const double tau = m2 / s;
     const double yMax = -0.5 * std::log(tau);
     const double y = rng.uniform(-yMax, yMax);
-    const double x1 = std::sqrt(tau) * std::exp(y);
-    const double x2 = std::sqrt(tau) * std::exp(-y);
+    const double sqrtTau = std::sqrt(tau), ey = std::exp(y);
+    const double x1 = sqrtTau * ey;
+    const double x2 = sqrtTau / ey;
 
     // 3) Decay angle of the mu- relative to the +z axis, in the dimuon rest frame.
     const double cosTheta = rng.uniform(-1, 1);
@@ -86,21 +87,23 @@ double DrellYan::generate(Random& rng, Event& ev) {
 
     // 4) Sum over the ways to get a quark-antiquark pair: the quark can come from
     //    either proton. If it comes from proton 2 (moving along -z), the angle between
-    //    quark and mu- is pi - theta.
+    //    quark and mu- is pi - theta. Each beam's PDFs are evaluated once, as x f(x);
+    //    the common factor 1/(x1 x2) that turns them into f(x) goes into the weight.
+    const ToyPDF::Set pdf1 = pdf_.xfAll(x1), pdf2 = pdf_.xfAll(x2);
     struct Option { int id1, id2; double w; };
     Option opts[6];
     int nOpt = 0;
     double total = 0;
     for (int q = 1; q <= 3; ++q) {
-        const double wA = pdf_.f(q, x1) * pdf_.f(-q, x2) * dSigmaDCosTheta(q, m2, cosTheta);
-        const double wB = pdf_.f(-q, x1) * pdf_.f(q, x2) * dSigmaDCosTheta(q, m2, -cosTheta);
+        const double wA = pdf1.xf(q) * pdf2.xf(-q) * dSigmaDCosTheta(q, m2, cosTheta);
+        const double wB = pdf1.xf(-q) * pdf2.xf(q) * dSigmaDCosTheta(q, m2, -cosTheta);
         opts[nOpt++] = {q, -q, wA};
         opts[nOpt++] = {-q, q, wB};
         total += wA + wB;
     }
 
     // Weight = (integrand) x (volume of each sampled variable), converted to pb.
-    const double weight = total * (jacM2 / s) * (2 * yMax) * 2.0 * GEV2_TO_PB;
+    const double weight = total / (x1 * x2) * (jacM2 / s) * (2 * yMax) * 2.0 * GEV2_TO_PB;
     if (!(weight > 0)) return 0;
 
     // Pick which flavour configuration this event "is", proportional to its share.
@@ -122,7 +125,8 @@ double DrellYan::generate(Random& rng, Event& ev) {
     const double kx = cfg_.kTSigma > 0 ? rng.gauss(0, cfg_.kTSigma) : 0;
     const double ky = cfg_.kTSigma > 0 ? rng.gauss(0, cfg_.kTSigma) : 0;
     const double mT = std::sqrt(m2 + kx * kx + ky * ky);
-    const Vec4 dimuon(mT * std::cosh(y), kx, ky, mT * std::sinh(y));
+    // E = mT cosh y and pz = mT sinh y, written out through the one exponential.
+    const Vec4 dimuon(mT * 0.5 * (ey + 1 / ey), kx, ky, mT * 0.5 * (ey - 1 / ey));
     double bx, by, bz;
     dimuon.betaVector(bx, by, bz);
 

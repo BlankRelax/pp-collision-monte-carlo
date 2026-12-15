@@ -19,8 +19,23 @@ class ToyPDF {
 public:
     ToyPDF();
 
-    // Number density f_i(x) for a PDG parton id (+-1 d, +-2 u, +-3 s, 21 g).
-    // Returns 0 for anything else (no charm or bottom in this toy proton).
+    // The four shapes at one x, each as a momentum density x f(x).
+    struct Set {
+        double uv;  // x u_v(x)
+        double dv;  // x d_v(x)
+        double sea; // x S(x), the same for ubar, dbar, s and sbar
+        double g;   // x g(x)
+        // Momentum density x f_i(x) for a PDG parton id (+-1 d, +-2 u, +-3 s, 21 g),
+        // assembled from the shapes: u = u_v + S, d = d_v + S. Returns 0 for anything
+        // else (no charm or bottom in this toy proton).
+        double xf(int id) const;
+    };
+    // Evaluates all four shapes at once. The generators need every species of one
+    // beam per event, and the shapes share their powers of x and (1 - x), so this
+    // costs about as much as a single xf() call.
+    Set xfAll(double x) const;
+
+    // Number density f_i(x) for a PDG parton id; see Set::xf for the ids.
     double f(int id, double x) const;
     // Momentum density x f_i(x).
     double xf(int id, double x) const;
@@ -36,11 +51,6 @@ public:
     double integrateMomentum(int id) const;
 
 private:
-    double uValence(double x) const; // x u_v(x)
-    double dValence(double x) const; // x d_v(x)
-    double sea(double x) const;      // x S(x), the same for ubar, dbar, s, sbar
-    double gluon(double x) const;    // x g(x)
-
     double nUv_, nDv_, nSea_, nG_;
 };
 
