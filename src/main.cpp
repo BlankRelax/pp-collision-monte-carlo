@@ -278,8 +278,13 @@ int main(int argc, char** argv) {
     std::vector<Plot> plots;
     std::function<void(const Event&)> analyse;
 
-    // Extra per-process tallies, all in pb (weights summed, divided by N at the end).
-    double fiducial = 0, fiducial2 = 0, forward = 0, backward = 0;
+    // Extra per-process tallies, all in pb (weights summed, divided by N at the end),
+    // each with its sum of squared weights for the statistical error.
+    double fiducial = 0, fiducial2 = 0, forward = 0, forward2 = 0, backward = 0, backward2 = 0;
+    // Forward and backward Drell-Yan events by dimuon mass, for A_FB(M). Coarser bins
+    // than the mass plot: an asymmetry needs decent statistics in every bin.
+    Histogram forwardByMass("forward", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax);
+    Histogram backwardByMass("backward", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax);
     std::map<std::string, double> channelXsec;
 
     if (opt.process == "dy") {
@@ -307,7 +312,15 @@ int main(int argc, char** argv) {
             plots[4].hist.fill(muM.eta(), w);
             plots[4].hist.fill(muP.eta(), w);
             plots[5].hist.fill(ev.cosThetaStar, w);
-            (ev.cosThetaStar > 0 ? forward : backward) += w;
+            if (ev.cosThetaStar > 0) {
+                forward += w;
+                forward2 += w * w;
+                forwardByMass.fill(z.m(), w);
+            } else {
+                backward += w;
+                backward2 += w * w;
+                backwardByMass.fill(z.m(), w);
+            }
             // A typical LHC detector only sees muons that are central and not too soft.
             const auto seen = [](const Vec4& p) { return p.pT() > 25 && std::abs(p.eta()) < 2.5; };
             if (seen(muM) && seen(muP)) {
@@ -371,6 +384,10 @@ int main(int argc, char** argv) {
     // Weights summed per bin / N = cross section per bin.
     const double invN = 1.0 / static_cast<double>(stats.n);
     for (auto& pl : plots) pl.hist.scale(invN);
+    // The asymmetry is a ratio, so it needs no such scaling.
+    if (opt.process == "dy")
+        plots.push_back({"dy_afb_mass.csv", "A_FB",
+                         Histogram::asymmetry("Forward-backward asymmetry vs dimuon mass", forwardByMass, backwardByMass)});
 
     // --------------------------------- results ---------------------------------
     const double sigma = stats.mean(), err = stats.error();
@@ -383,9 +400,13 @@ int main(int argc, char** argv) {
         const double fid = fiducial * invN;
         std::cout << " Seen by a detector      : " << formatXsec(fid, mcError(fiducial, fiducial2, stats.n))
                   << "   (both muons pT > 25 GeV, |eta| < 2.5)\n";
-        std::cout << " Detector acceptance     : " << std::setprecision(3) << 100 * fid / sigma << " %\n";
-        std::cout << " Forward-backward asym.  : A_FB = " << std::setprecision(4)
-                  << (forward - backward) / (forward + backward) << "\n";
+        // The acceptance is seen / (seen + rejected), two independent sums; the integrated
+        // A_FB is the same kind of ratio of the forward and backward sums.
+        const double rejected = stats.sumW - fiducial, rejected2 = stats.sumW2 - fiducial2;
+        std::cout << " Detector acceptance     : " << std::setprecision(3) << 100 * fid / sigma << " +- "
+                  << std::setprecision(1) << 100 * 0.5 * asymmetryError(fiducial, fiducial2, rejected, rejected2) << " %\n";
+        std::cout << " Forward-backward asym.  : A_FB = " << std::setprecision(3) << (forward - backward) / (forward + backward)
+                  << " +- " << std::setprecision(2) << asymmetryError(forward, forward2, backward, backward2) << "\n";
         std::cout << " Expected events in 140 fb^-1 (LHC Run 2): " << std::setprecision(3)
                   << std::scientific << fid * 140e3 << std::defaultfloat << "\n";
     } else {

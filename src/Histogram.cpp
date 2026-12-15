@@ -41,6 +41,30 @@ double Histogram::integral() const {
     return total;
 }
 
+double Histogram::value(int k) const { return density_ ? sumW_[k] / width_ : sumW_[k]; }
+
+double Histogram::error(int k) const { return density_ ? std::sqrt(sumW2_[k]) / width_ : std::sqrt(sumW2_[k]); }
+
+double asymmetryError(double a, double a2, double b, double b2) {
+    const double total = a + b;
+    return 2 * std::sqrt(b * b * a2 + a * a * b2) / (total * total);
+}
+
+Histogram Histogram::asymmetry(std::string name, const Histogram& forward, const Histogram& backward) {
+    if (forward.n_ != backward.n_ || forward.lo_ != backward.lo_ || forward.hi_ != backward.hi_)
+        throw std::invalid_argument("asymmetry '" + name + "' needs two histograms with the same binning");
+    Histogram h(std::move(name), forward.xLabel_, forward.n_, forward.lo_, forward.hi_);
+    h.density_ = false;
+    for (int k = 0; k < h.n_; ++k) {
+        const double f = forward.sumW_[k], b = backward.sumW_[k];
+        if (f + b <= 0) continue; // an empty bin stays 0 +- 0
+        h.sumW_[k] = (f - b) / (f + b);
+        const double e = asymmetryError(f, forward.sumW2_[k], b, backward.sumW2_[k]);
+        h.sumW2_[k] = e * e;
+    }
+    return h;
+}
+
 void Histogram::writeCSV(const std::string& path, const std::string& yLabel) const {
     std::ofstream out(path);
     if (!out) throw std::runtime_error("cannot open " + path);
@@ -48,23 +72,37 @@ void Histogram::writeCSV(const std::string& path, const std::string& yLabel) con
     out << "x_low,x_high,value,error\n";
     out << std::setprecision(8);
     for (int k = 0; k < n_; ++k)
-        out << lo_ + k * width_ << "," << lo_ + (k + 1) * width_ << "," << sumW_[k] / width_ << ","
-            << std::sqrt(sumW2_[k]) / width_ << "\n";
+        out << lo_ + k * width_ << "," << lo_ + (k + 1) * width_ << "," << value(k) << "," << error(k) << "\n";
     // Buffered output only reaches the disk here, so this is where e.g. a full disk shows up.
     out.close();
     if (!out) throw std::runtime_error("error writing " + path);
 }
 
 void Histogram::printASCII(std::ostream& os, const std::string& yLabel, int width) const {
-    double maxVal = 0;
-    for (double w : sumW_) maxVal = std::max(maxVal, w / width_);
+    double maxAbs = 0;
+    bool anyNegative = false;
+    for (int k = 0; k < n_; ++k) {
+        maxAbs = std::max(maxAbs, std::abs(value(k)));
+        anyNegative |= value(k) < 0;
+    }
     os << "\n  " << name_ << "   [y = " << yLabel << "]\n";
     os << "  " << std::string(width + 30, '-') << "\n";
     for (int k = 0; k < n_; ++k) {
-        const double val = sumW_[k] / width_;
-        const int len = maxVal > 0 ? static_cast<int>(std::lround(width * val / maxVal)) : 0;
+        const double val = value(k);
+        std::string bar;
+        if (!anyNegative) {
+            const int len = maxAbs > 0 ? static_cast<int>(std::lround(width * val / maxAbs)) : 0;
+            bar = std::string(len, '#');
+        } else {
+            // A signed quantity: the zero line sits in the middle, positive bars grow to
+            // the right of it and negative ones to the left.
+            const int half = (width - 1) / 2;
+            const int len = maxAbs > 0 ? static_cast<int>(std::lround(half * std::abs(val) / maxAbs)) : 0;
+            bar = val < 0 ? std::string(half - len, ' ') + std::string(len, '#') + "|"
+                          : std::string(half, ' ') + "|" + std::string(len, '#');
+        }
         os << "  " << std::setw(9) << std::fixed << std::setprecision(2) << lo_ + k * width_ << " | "
-           << std::left << std::setw(width) << std::string(len, '#') << std::right << " "
+           << std::left << std::setw(width) << bar << std::right << " "
            << std::scientific << std::setprecision(3) << val << "\n";
     }
     os << std::defaultfloat;

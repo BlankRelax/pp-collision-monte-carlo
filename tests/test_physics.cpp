@@ -365,6 +365,26 @@ static void testHistogram() {
         threw = true;
     }
     check(threw, "a histogram with no bins is rejected");
+
+    // The bin-by-bin asymmetry of two histograms and its error, against a hand calculation:
+    // F = 3 + 1 = 4 (sum of squares 10) and B = 2 (sum of squares 4) give A = 1/3 and
+    // sigma_A = 2 sqrt(B^2 sF2 + F^2 sB2) / (F + B)^2 = 2 sqrt(4 * 10 + 16 * 4) / 36.
+    Histogram forward("f", "x", 2, 0, 2), backward("b", "x", 2, 0, 2);
+    forward.fill(0.5, 3);
+    forward.fill(0.5, 1);
+    backward.fill(0.5, 2);
+    backward.fill(1.5, 1); // only backward events in the second bin
+    const Histogram a = Histogram::asymmetry("a", forward, backward);
+    check(close(a.value(0), 1.0 / 3, 1e-12) && close(a.error(0), 2 * std::sqrt(104.0) / 36, 1e-12) && a.value(1) == -1,
+          "the asymmetry of two histograms and its error match a hand calculation");
+    check(close(asymmetryError(4, 10, 2, 4), 2 * std::sqrt(104.0) / 36, 1e-12), "asymmetryError() matches the same hand calculation");
+    threw = false;
+    try {
+        Histogram::asymmetry("bad", forward, Histogram("other", "x", 3, 0, 2));
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    check(threw, "an asymmetry of histograms with different binnings is rejected");
 }
 
 int main() {

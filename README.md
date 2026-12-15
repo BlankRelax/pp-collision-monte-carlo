@@ -266,6 +266,19 @@ LHC use to measure sin²θ_W. Over this 60–120 GeV window the γ/Z interferenc
 below the peak and positive above it, reduces the tilt: Z exchange alone would give
 A_FB ≈ 0.09 instead of 0.07.*
 
+<p align="center"><img src="docs/images/dy_afb_mass.png" width="60%" alt="Forward-backward asymmetry versus dimuon mass"></p>
+
+*The same asymmetry, A_FB = (σ_F − σ_B)/(σ_F + σ_B) with F the events where the μ⁻ comes
+out on the quark's side and B the rest, in 2 GeV bins of mass (`output/dy_afb_mass.csv`).
+Below the Z the interference is destructive for forward muons and the asymmetry is large
+and negative; it crosses zero a few GeV below M_Z and climbs to about +0.5 above it. The
+slope through the peak depends on sin²θ_W, which is how the LHC experiments measure it.
+One caveat: the program knows which proton the quark came from, so it measures the angle
+from the true quark direction. A real pp detector cannot tell (the two protons look
+identical) and takes the direction the muon pair is boosted along as the quark's, because
+the quark usually carries more momentum than the antiquark; that guess is wrong part of
+the time, which dilutes the measured asymmetry.*
+
 ### Step 2b — Dijets: parton + parton → parton + parton ([`src/QCDDijet.cpp`](src/QCDDijet.cpp))
 
 **Random variables:** the transverse momentum `pT` of the outgoing partons, their two
@@ -312,7 +325,8 @@ Every event is passed to a small "analysis" that computes observables (the dimuo
 mass, muon momenta, jet rapidities, …) and fills weighted histograms
 ([`src/Histogram.cpp`](src/Histogram.cpp)). For Drell–Yan it also applies the cuts of a
 typical LHC detector (both muons with pT > 25 GeV and |η| < 2.5) to show how many
-events would actually be *seen*.
+events would actually be *seen*, and counts forward and backward events in bins of mass
+for the asymmetry plot above.
 
 ---
 
@@ -340,8 +354,8 @@ A default run prints something like this (abridged):
 --- Results ---
  Total cross section     : 1.065 +- 0.0014 nb
  Seen by a detector      : 428.3 +- 1.4 pb   (both muons pT > 25 GeV, |eta| < 2.5)
- Detector acceptance     : 40.2 %
- Forward-backward asym.  : A_FB = 0.07006
+ Detector acceptance     : 40.2 +- 0.1 %
+ Forward-backward asym.  : A_FB = 0.0701 +- 0.0026
  Expected events in 140 fb^-1 (LHC Run 2): 5.996e+07
 ```
 
@@ -354,9 +368,14 @@ How to read the event record:
   rapidity (0 = perpendicular to the beam, large = close to the beam pipe).
 * Because x₂ > x₁, the system is boosted towards −z, so both muons have negative rapidity.
 
+Every result carries its statistical uncertainty (one standard error), so a change between
+two seeds, energies or mass windows can be judged against it: A_FB moving by 0.002 means
+nothing here, by 0.02 something.
+
 After the summary, text-mode histograms are drawn in the terminal and saved as CSV files
 in `output/` (columns `x_low, x_high, value, error`, where `value` is a differential cross
-section such as dσ/dM in pb/GeV). Use `scripts/plot.py` to turn them into PNGs.
+section such as dσ/dM in pb/GeV, or for `dy_afb_mass.csv` the asymmetry itself). Use
+`scripts/plot.py` to turn them into PNGs.
 
 ---
 
@@ -442,7 +461,7 @@ known independently of it:
 | Test | What it checks |
 |---|---|
 | Random numbers | Same seed gives the same stream, built only from the standard-defined Mersenne Twister output (so it is identical across compilers); uniforms in [0, 1); Gaussians with mean 0, variance 1 |
-| Histograms | Values land in the right bin, underflow or overflow; NaN is counted as overflow instead of corrupting memory |
+| Histograms | Values land in the right bin, underflow or overflow; NaN is counted as overflow instead of corrupting memory; the bin-by-bin asymmetry of two histograms and its error match a hand calculation |
 | Lorentz boosts | Boosts preserve mass, are reversible, and shift rapidity additively |
 | PDF sum rules | 2 net up quarks, 1 net down quark, no net strangeness and 100 % of the momentum, each to 10⁻⁶. The valence differences u − ū and d − d̄ are integrated as differences: on their own the sea and gluon number densities grow like x^(a−1) with a < 0 and have no finite integral |
 | Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ_qq Γ_μμ / (N_c M_Z² Γ_Z²) to 1 %, for an up-type and a down-type quark (the only place the d-quark Z couplings are checked) |

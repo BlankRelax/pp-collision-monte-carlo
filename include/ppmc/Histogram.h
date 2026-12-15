@@ -24,12 +24,27 @@ public:
     double underflow() const { return under_; }
     double overflow() const { return over_; }
     const std::string& name() const { return name_; }
+    int bins() const { return n_; }
 
-    // Writes columns x_low, x_high, value, error where value is the content divided by
-    // the bin width, i.e. a differential cross section d(sigma)/dx. Throws
-    // std::runtime_error if the file cannot be opened or written.
+    // What bin k shows: its content divided by the bin width, i.e. a differential cross
+    // section d(sigma)/dx, with the statistical error sqrt(sum of w^2) treated the same
+    // way. (A histogram made by asymmetry() holds plain numbers instead; see there.)
+    double value(int k) const;
+    double error(int k) const;
+
+    // The forward-backward asymmetry (F - B) / (F + B) of two histograms with the same
+    // binning, bin by bin, with the error that follows from the independent errors of
+    // F and B (every event lands in one of the two). The result is a histogram of plain
+    // numbers, not densities: its value() and error(), and so its text and CSV output,
+    // are not divided by the bin width. Throws std::invalid_argument if the binnings
+    // differ.
+    static Histogram asymmetry(std::string name, const Histogram& forward, const Histogram& backward);
+
+    // Writes columns x_low, x_high, value, error, as value() and error() define them.
+    // Throws std::runtime_error if the file cannot be opened or written.
     void writeCSV(const std::string& path, const std::string& yLabel) const;
-    // Prints a horizontal bar chart of the differential distribution.
+    // Prints a horizontal bar chart of value(). If any bin is negative, the zero line
+    // runs down the middle and the bars grow to either side of it.
     void printASCII(std::ostream& os, const std::string& yLabel, int width = 50) const;
 
 private:
@@ -38,6 +53,12 @@ private:
     double lo_, hi_, width_;
     std::vector<double> sumW_, sumW2_;
     double under_ = 0, over_ = 0;
+    bool density_ = true; // divide by the bin width in value() and error()?
 };
+
+// Statistical error of the asymmetry (a - b) / (a + b) of two independent sums of
+// weights a and b with sums of squared weights a2 and b2, from the derivatives
+// 2b/(a + b)^2 and -2a/(a + b)^2. The acceptance a/(a + b) has half this error.
+double asymmetryError(double a, double a2, double b, double b2);
 
 } // namespace ppmc

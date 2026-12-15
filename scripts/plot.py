@@ -52,6 +52,8 @@ def plot(path, out_dir):
     ax.set_ylabel(meta.get("y", "value"))
     if path.stem in LOG_Y and any(v > 0 for v in val):
         ax.set_yscale("log")
+    if any(v < 0 for v in val):  # a signed quantity such as an asymmetry: mark zero
+        ax.axhline(0, color="black", linewidth=0.8)
     ax.grid(alpha=0.25)
     fig.tight_layout()
     out = out_dir / f"{path.stem}.png"
