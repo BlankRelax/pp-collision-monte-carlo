@@ -31,11 +31,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.x'
-      # -Wall -Wextra -Wpedantic (or /W4) come from CMakeLists.txt; here a warning fails the build.
+      # -Wall -Wextra -Wpedantic (or /W4) come from CMakeLists.txt; on GCC and Clang a warning fails the build.
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=${{ matrix.warnings_as_errors }}
       - run: cmake --build build --config Release
       # The physics self-tests, the command-line checks and the two smoke runs, which
-      # generate a few thousand events of each process and write their CSV files to
+      # generate 2,000 events of each process and write their CSV files to
       # build/smoke_out.
       - run: ctest --output-on-failure -C Release
         working-directory: build

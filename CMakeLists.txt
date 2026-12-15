@@ -74,7 +74,7 @@ set_tests_properties(cli_ignored_option PROPERTIES
 add_test(NAME cli_dijet_ignores_mass_window COMMAND ppmc --process dijet --mmin 100 --mmax 50 --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_dijet_ignores_mass_window PROPERTIES PASS_REGULAR_EXPRESSION "Histograms written")
 
-# End-to-end smoke runs: each process generates a few thousand events and must get as far
+# End-to-end smoke runs: each process generates 2,000 events and must get as far
 # as writing its CSV files into smoke_out/, which the CI workflow then feeds to
 # scripts/plot.py (.github/workflows/ci.yml).
 add_test(NAME cli_smoke_dy COMMAND ppmc --events 2000 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/smoke_out)
