@@ -4,8 +4,9 @@ A small, readable C++17 program that simulates what happens when two protons col
 the Large Hadron Collider (LHC). It predicts **how often** a given kind of collision
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
-simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about
-950 lines you can read in an afternoon.
+simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,000
+lines of code, excluding comments and blank lines (1,450 with them, plus 400 lines of
+tests), that you can read in an afternoon.
 
 <p align="center">
   <img src="docs/images/dy_mass.png" width="48%" alt="Simulated Z boson mass peak">
@@ -101,8 +102,9 @@ A proton is not a solid ball. It is made of **quarks** (mostly two "up" quarks a
 those, there is a constantly fluctuating "sea" of short-lived quark–antiquark pairs.
 Physicists call all of these constituents **partons**.
 
-When two protons collide at the LHC (each with 6,500 GeV of energy, about 7,000 times
-its own mass), what actually collides is **one parton from each proton**. Each parton
+When two protons collide at the LHC (each with 6,500 GeV of energy in Run 2 and 6,800 GeV
+in Run 3, which ran at 13.6 TeV from 2022 to June 2026; about 7,000 times the proton's own
+mass), what actually collides is **one parton from each proton**. Each parton
 carries only a fraction `x` of its proton's momentum, and that fraction is different
 every time. The probability of finding a given parton with a given `x` is described by
 **parton distribution functions (PDFs)**.
@@ -217,7 +219,8 @@ close to what real PDF fits find at the energies relevant here.
 
 ### Step 2a — Drell–Yan: `q q̄ → γ*/Z → μ⁻ μ⁺` ([`src/DrellYan.cpp`](src/DrellYan.cpp))
 
-**Random variables** (5 per event):
+**Random variables** (six per event, plus one more draw to decide which quark flavour the
+event is):
 
 | Variable | Meaning | How it's sampled |
 |---|---|---|
@@ -225,7 +228,7 @@ close to what real PDF fits find at the energies relevant here.
 | `y` | rapidity (how boosted along the beam) of the muon pair | uniform in the allowed range |
 | `cos θ*` | angle of the μ⁻ in the pair's rest frame | uniform in [−1, 1] |
 | `φ` | azimuthal angle around the beam | uniform in [0, 2π] |
-| `kx, ky` | toy sideways kick to the Z (see §9) | Gaussian, width `--kt` |
+| `kx, ky` | toy sideways kick to the Z (see §9) | two Gaussians of width `--kt`; they move the muons but do not enter the weight |
 
 The momentum fractions follow from `M` and `y`:  `x₁ = (M/√s) e^{+y}`,  `x₂ = (M/√s) e^{−y}`.
 
@@ -373,9 +376,17 @@ standard error), so a change between two seeds, energies or mass windows can be 
 against it: A_FB moving by 0.002 means nothing here, by 0.02 something.
 
 After the summary, text-mode histograms are drawn in the terminal and saved as CSV files
-in `output/` (columns `x_low, x_high, value, error`, where `value` is a differential cross
-section such as dσ/dM in pb/GeV, or for `dy_afb_mass.csv` the asymmetry itself). Use
-`scripts/plot.py` to turn them into PNGs.
+in `output/`: `dy_mass`, `dy_rapidity`, `dy_ptZ`, `dy_muon_pt`, `dy_muon_eta`, `dy_costheta`
+and `dy_afb_mass` for Drell–Yan, `dijet_pt`, `dijet_mass`, `dijet_rapidity` and `dijet_chi`
+for dijets. Each file starts with three comment lines (`# title`, `# x: axis label`,
+`# y: axis label`), then the header `x_low,x_high,value,error` and one row per bin. `value`
+is a differential cross section such as dσ/dM in pb/GeV (for `dy_afb_mass.csv` the
+asymmetry itself) and `error` its Monte Carlo statistical uncertainty, √(Σw²)/(N × bin
+width) for a cross section. Readers that do not skip `#` lines need telling:
+`pandas.read_csv(path, comment="#")`, or
+`numpy.loadtxt(path, delimiter=",", comments="#", skiprows=4)` (`skiprows` counts the
+comment lines too). Use `scripts/plot.py` to turn them into PNGs; it skips any other CSV
+in the directory.
 
 ---
 
@@ -385,8 +396,8 @@ section such as dσ/dM in pb/GeV, or for `dy_afb_mass.csv` the asymmetry itself)
 |---|---|---|
 | `--process dy\|dijet` | `dy` | Which collision to simulate |
 | `--events N` | 200000 | Number of events, as an integer or in exponent form (`1e6`). Error shrinks like 1/√N |
-| `--seed S` | 12345 | Random seed. Same seed → identical results, with any compiler on any platform |
-| `--sqrts E` | 13000 | Proton–proton collision energy in GeV (LHC: 7000, 8000, 13000, 13600) |
+| `--seed S` | 12345 | Random seed. Same seed → the same sequence of random numbers on every compiler and platform, so results agree to floating-point rounding (bit for bit only with the same compiler, build flags and maths library) |
+| `--sqrts E` | 13000 | Proton–proton collision energy in GeV (LHC: 7000 and 8000 in Run 1, 13000 in Run 2, 13600 in Run 3) |
 | `--out DIR` | `output` | Where to write the CSV histograms |
 | `--show N` | 3 | Print the first N events in full |
 | `--quiet` | off | Don't draw text histograms |
@@ -404,6 +415,7 @@ Things to try:
 
 ```bash
 ppmc --sqrts 7000                      # how does the Z rate change at the 2011 LHC energy?
+ppmc --sqrts 13600                     # Run 3 energy (2022-2026): the Z rate rises another 4 %
 ppmc --mmin 66 --mmax 116              # the ATLAS mass window, for a like-for-like comparison (section 8)
 ppmc --mmin 20 --mmax 200              # see the photon take over at low mass
 ppmc --process dijet --ptmin 500       # high-energy jets: qg -> qg overtakes gg -> gg
@@ -449,7 +461,7 @@ for (long i = 0; i < opt.events; ++i) {
 random kinematics, computes the weight in pb, and fills an `Event`. `DrellYan.cpp` is
 the best template.
 
-Particles are identified by the standard [PDG Monte Carlo numbering scheme](https://pdg.lbl.gov/2024/reviews/rpp2024-rev-monte-carlo-numbering.pdf):
+Particles are identified by the standard [PDG Monte Carlo numbering scheme](https://pdg.lbl.gov/2026/reviews/rpp2026-rev-monte-carlo-numbering.pdf):
 1 = d, 2 = u, 3 = s, 21 = gluon, 13 = μ⁻, and a minus sign for antiparticles.
 
 ---
@@ -465,7 +477,7 @@ known independently of it:
 | Histograms | Values land in the right bin, underflow or overflow; NaN is counted as overflow instead of corrupting memory; the bin-by-bin asymmetry of two histograms and its error match a hand calculation |
 | Lorentz boosts | Boosts preserve mass, are reversible, and shift rapidity additively |
 | PDF sum rules | 2 net up quarks, 1 net down quark, no net strangeness and 100 % of the momentum, each to 10⁻⁶. The valence differences u − ū and d − d̄ are integrated as differences: on their own the sea and gluon number densities grow like x^(a−1) with a < 0 and have no finite integral |
-| Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ_qq Γ_μμ / (N_c M_Z² Γ_Z²) to 1 %, for an up-type and a down-type quark (the only place the d-quark Z couplings are checked) |
+| Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ(Z→qq̄, one colour) Γ(Z→μμ) / (N_c M_Z² Γ_Z²) to 1 %, for an up-type and a down-type quark (the only place the d-quark Z couplings are checked). With the colour-summed width Γ(Z→qq̄) = N_c Γ(one colour) the denominator would carry N_c² |
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
 | Asymmetry | Above the Z peak the μ⁻ prefers the quark direction |
 | Conservation | Four-momentum is conserved in every generated event; a reused event record is fully reset |
@@ -536,7 +548,7 @@ Each of these is a good extension project.
 | Term | Meaning |
 |---|---|
 | **GeV** | Giga-electron-volt, the unit of energy, momentum and mass (c = 1). A proton's mass ≈ 0.938 GeV. |
-| **√s** | Total collision energy of the two protons (13,000 GeV = 13 TeV at the LHC). |
+| **√s** | Total collision energy of the two protons (13,000 GeV = 13 TeV at the LHC in Run 2, 13.6 TeV in Run 3). |
 | **ŝ** ("s-hat") | Energy² of the two colliding *partons*: ŝ = x₁ x₂ s. |
 | **t̂, û** | The other two Mandelstam variables, measuring momentum transfer, i.e. how sharply the partons scatter. |
 | **Parton** | A constituent of the proton: quark, antiquark or gluon. |

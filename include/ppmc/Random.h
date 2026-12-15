@@ -1,12 +1,15 @@
 #pragma once
 // Thin wrapper around a 64-bit Mersenne Twister so every component draws from
-// one reproducible stream (same seed -> identical output).
+// one reproducible stream (same seed -> the same random numbers).
 //
 // The engine's output sequence is fixed by the C++ standard, but the standard
 // distributions (std::uniform_real_distribution, std::normal_distribution) are not:
 // libstdc++, libc++ and MSVC turn the same raw bits into different numbers. So the
-// conversions to uniform and Gaussian deviates are written out here, which makes a
-// given seed produce the same events with every compiler and on every platform.
+// conversions to uniform and Gaussian deviates are written out here, so a given seed
+// draws the same random numbers with every compiler and on every platform. The physics
+// computed from them is not pinned down that tightly: the maths library (exp, log, pow,
+// ...) and the compiler's rounding choices differ in the last bit, so the results agree
+// to rounding rather than bit for bit across platforms.
 
 #include <cmath>
 #include <cstdint>
