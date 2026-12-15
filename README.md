@@ -220,7 +220,7 @@ close to what real PDF fits find at the energies relevant here.
 ### Step 2a — Drell–Yan: `q q̄ → γ*/Z → μ⁻ μ⁺` ([`src/DrellYan.cpp`](src/DrellYan.cpp))
 
 **Random variables** (six per event, plus one more draw to decide which quark flavour the
-event is):
+event is and which proton the quark came from):
 
 | Variable | Meaning | How it's sampled |
 |---|---|---|
