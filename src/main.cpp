@@ -299,7 +299,9 @@ int main(int argc, char** argv) {
             {"dy_rapidity.csv", "dsigma/dy [pb]", Histogram("Dimuon rapidity", "y(mu+ mu-)", 24, -6, 6)},
             // The kick is Gaussian in kx and ky, so pT is Rayleigh distributed and 5 kT holds essentially all of it.
             {"dy_ptZ.csv", "dsigma/dpT [pb/GeV]", Histogram("Dimuon transverse momentum", "pT(mu+ mu-) [GeV]", 20, 0, 5 * std::max(opt.kT, 1.0))},
-            {"dy_muon_pt.csv", "dsigma/dpT [pb/GeV]", Histogram("Muon transverse momentum (both muons)", "pT(mu) [GeV]", 30, 0, 75)},
+            // A muon carries at most M/2 + pT(mu mu) across the beam, so with pT(mu mu) < 5 kT
+            // this holds every muon of the window: 0-75 GeV (2.5 GeV bins) by default.
+            {"dy_muon_pt.csv", "dsigma/dpT [pb/GeV]", Histogram("Muon transverse momentum (both muons)", "pT(mu) [GeV]", 30, 0, std::max(75.0, opt.massMax / 2 + 5 * opt.kT))},
             {"dy_muon_eta.csv", "dsigma/deta [pb]", Histogram("Muon pseudorapidity (both muons)", "eta(mu)", 32, -8, 8)},
             {"dy_costheta.csv", "dsigma/dcos [pb]", Histogram("Decay angle: quark vs mu- in dimuon rest frame", "cos(theta*)", 20, -1, 1)},
         };

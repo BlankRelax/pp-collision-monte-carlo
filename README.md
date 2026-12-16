@@ -405,7 +405,7 @@ in the directory.
 | `--show N` | 3 | Print the first N events in full |
 | `--quiet` | off | Don't draw text histograms |
 | `--check-pdf` | off | Print the PDF sum rules and exit |
-| `--mmin`, `--mmax` | 60, 120 | Drell–Yan: muon-pair mass window in GeV |
+| `--mmin`, `--mmax` | 60, 120 | Drell–Yan: muon-pair mass window in GeV; the muon pT histogram spans 0 to M_max/2 + 5K, where K is `--kt` (at least 0–75 GeV) |
 | `--kt K` | 2 | Drell–Yan: width of the toy sideways kick in GeV (0 = off); the pT(μμ) histogram spans 0–5K (at least 0–5 GeV) |
 | `--ptmin P` | 50 | Dijets: minimum parton pT in GeV; at least 5, below which α_s(pT) is no longer small |
 | `--ymax Y` | 4.5 | Dijets: maximum \|rapidity\| of each parton |
