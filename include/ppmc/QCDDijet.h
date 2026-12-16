@@ -9,6 +9,8 @@
 #include "ppmc/PDF.h"
 #include "ppmc/Process.h"
 
+#include <vector>
+
 namespace ppmc {
 
 struct DijetConfig {
@@ -46,8 +48,18 @@ public:
     };
 
 private:
+    // One subprocess with definite flavours, e.g. u g -> u g, where parton 3 is the one at
+    // rapidity y3. Which channels exist depends only on nfFinal, not on the event, so the
+    // constructor lists them once and generate() only works out their weights.
+    struct Channel {
+        int in1, in2, out3, out4; // PDG ids: from beam 1, from beam 2, at y3, at y4
+        int pdf1, pdf2;           // where in1 and in2 sit in the list of proton partons
+        int me;                   // which of the event's matrix elements applies
+        const char* label;
+    };
     const ToyPDF& pdf_;
     DijetConfig cfg_;
+    std::vector<Channel> channels_;
 };
 
 } // namespace ppmc
