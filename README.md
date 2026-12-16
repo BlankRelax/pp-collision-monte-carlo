@@ -496,8 +496,8 @@ known independently of it:
 
 Every push and pull request also runs all of this on GitHub Actions
 (`.github/workflows/ci.yml`) on Linux, macOS and Windows: a CMake build with compiler
-warnings treated as errors (on GCC and Clang), `ctest`, and then `scripts/plot.py` on the
-smoke runs' CSV files, which must produce all eleven PNGs.
+warnings treated as errors (GCC, Clang and MSVC alike), `ctest`, and then `scripts/plot.py`
+on the smoke runs' CSV files, which must produce all eleven PNGs.
 
 **Comparison with real LHC measurements.** The Drell–Yan rows use the experiments' own
 definitions. A *total* cross section counts every muon pair in the mass window, whichever
