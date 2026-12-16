@@ -76,6 +76,12 @@ set_tests_properties(cli_ignored_option PROPERTIES
 add_test(NAME cli_dijet_ignores_mass_window COMMAND ppmc --process dijet --mmin 100 --mmax 50 --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_dijet_ignores_mass_window PROPERTIES PASS_REGULAR_EXPRESSION "Histograms written")
 
+# Just above the dijet threshold no event lands inside the phase space; the summary must
+# say so instead of printing the weight efficiency 0/0 as nan.
+add_test(NAME cli_no_event_in_phase_space COMMAND ppmc --process dijet --sqrts 100 --ptmin 49.99 --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_no_event_in_phase_space PROPERTIES
+  PASS_REGULAR_EXPRESSION "Weight efficiency <w>/max: none, no event fell inside the phase space")
+
 # End-to-end smoke runs: each process generates 2,000 events and must get as far
 # as writing its CSV files into smoke_out/, which the CI workflow then feeds to
 # scripts/plot.py (.github/workflows/ci.yml).

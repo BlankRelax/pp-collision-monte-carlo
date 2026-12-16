@@ -415,7 +415,7 @@ int main(int argc, char** argv) {
                   << " +- " << std::setprecision(2) << asymmetryError(forward, forward2, backward, backward2) << "\n";
         std::cout << " Expected events in 140 fb^-1 (LHC Run 2): " << std::setprecision(3)
                   << std::scientific << fid * 140e3 << std::defaultfloat << "\n";
-    } else {
+    } else if (!channelXsec.empty()) {
         std::cout << " Share of the cross section by subprocess:\n";
         std::vector<std::pair<double, std::string>> sorted;
         for (const auto& [name, w] : channelXsec) sorted.push_back({w * invN, name});
@@ -427,8 +427,12 @@ int main(int argc, char** argv) {
     }
     std::cout << std::setprecision(4);
     std::cout << " Points inside phase space: " << 100.0 * stats.nonZero / stats.n << " %\n";
-    std::cout << " Weight efficiency <w>/max: " << sigma / stats.maxW
-              << "   (fraction kept if you unweighted the events)\n";
+    if (stats.nonZero > 0)
+        std::cout << " Weight efficiency <w>/max: " << sigma / stats.maxW
+                  << "   (fraction kept if you unweighted the events)\n";
+    else // every weight is 0 (cuts at the kinematic limit, or very few events), so <w>/max is 0/0
+        std::cout << " Weight efficiency <w>/max: none, no event fell inside the phase space"
+                  << " (generate more events or move the cuts away from the kinematic limit)\n";
     std::cout << " Run time                 : " << std::setprecision(3) << seconds << " s";
     if (seconds > 0) std::cout << "  (" << std::setprecision(3) << stats.n / seconds / 1e6 << " M events/s)";
     std::cout << "\n";
