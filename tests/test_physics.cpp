@@ -112,6 +112,42 @@ static void testDrellYanPeak() {
     const double sh2 = 120.0 * 120.0;
     check(DrellYan::dSigmaDCosTheta(pdg::u, sh2, 0.8) > DrellYan::dSigmaDCosTheta(pdg::u, sh2, -0.8),
           "positive forward-backward asymmetry above the Z peak");
+
+    // The whole angular distribution, interference included, against the same cross section
+    // written with vector and axial couplings instead of helicity amplitudes: the Review of
+    // Particle Physics (PDG 2026), Electroweak Model review, eqs. (10.47)-(10.49) for
+    // e+e- -> f fbar, at tree level (rho = kappa = 1, no box term B). The Z coupling here is
+    // normalised to e / (sin cos), for which the review replaces G_F MZ^2 / (2 sqrt(2) pi)
+    // in chi by alpha / (4 sin^2 cos^2). The quark plays the electron (charge Q_q instead of
+    // -1, colours averaged: 1/Nc) and the muon the fermion f. cos(delta_R) changes sign at the
+    // Z mass, which is what makes A_FB swing from negative to positive, so this pins the size
+    // of the asymmetry at every mass, not just its sign above the peak.
+    const auto pdgForm = [&](double qq, double t3q, double shat, double c) {
+        const double qmu = -1, t3mu = -0.5;
+        const double gvq = t3q - 2 * qq * s2, gaq = t3q, gvmu = t3mu - 2 * qmu * s2, gamu = t3mu;
+        const double deltaR = std::atan2(MZ * GAMMA_Z, MZ * MZ - shat); // runs from 0 to pi through the peak
+        const double chi = 1 / (4 * s2 * c2) * shat /
+                           std::sqrt((MZ * MZ - shat) * (MZ * MZ - shat) + MZ * MZ * GAMMA_Z * GAMMA_Z);
+        const double f1 = qq * qq * qmu * qmu - 2 * chi * qq * qmu * gvq * gvmu * std::cos(deltaR) +
+                          chi * chi * (gvq * gvq + gaq * gaq) * (gvmu * gvmu + gamu * gamu);
+        const double f2 = -2 * chi * qq * qmu * gaq * gamu * std::cos(deltaR) + 4 * chi * chi * gvq * gaq * gvmu * gamu;
+        return PI * ALPHA_EM * ALPHA_EM / (2 * shat) * (f1 * (1 + c * c) + 2 * f2 * c) / N_COLORS;
+    };
+    struct Flavour { int id; double charge, t3; const char* name; };
+    for (const Flavour& fl : {Flavour{pdg::u, 2.0 / 3.0, 0.5, "u ubar"}, Flavour{pdg::d, -1.0 / 3.0, -0.5, "d dbar"}}) {
+        bool ok = true;
+        double worst = 0; // largest relative difference, for the printout
+        for (double m : {40.0, 70.0, 88.0, MZ, 95.0, 120.0, 200.0})
+            for (double c : {-1.0, -0.6, -0.2, 0.0, 0.3, 0.7, 1.0}) {
+                const double code = DrellYan::dSigmaDCosTheta(fl.id, m * m, c), pdgValue = pdgForm(fl.charge, fl.t3, m * m, c);
+                const double diff = std::abs(code - pdgValue) / pdgValue;
+                ok &= diff < 1e-12; // also false for a NaN, which std::max would skip
+                worst = std::max(worst, diff);
+            }
+        std::cout << "    (" << fl.name << ": largest relative difference " << worst << ")\n";
+        check(ok, std::string(fl.name) +
+                      " -> mu mu: d(sigma)/d(cos theta) matches the PDG gamma + Z + interference formula (1e-12)");
+    }
 }
 
 static void testEvents() {
@@ -123,7 +159,7 @@ static void testEvents() {
     DijetConfig jc;
     QCDDijet jets(pdf, jc);
 
-    bool dyOk = true, jetOk = true, massOk = true;
+    bool dyOk = true, jetOk = true, massOk = true, angleOk = true;
     double sumDY = 0;
     const int n = 20000;
     for (int i = 0; i < n; ++i) {
@@ -132,14 +168,27 @@ static void testEvents() {
         sumDY += w;
         if (w > 0) {
             dyOk &= close(ev.sumMomentum(-1), ev.sumMomentum(1), 1e-6 * 13000);
-            const double m = (ev.particles[2].p + ev.particles[3].p).m();
+            const Vec4 muMinus = ev.particles[2].p, pair = muMinus + ev.particles[3].p;
+            const double m = pair.m();
             massOk &= m > 60 - 1e-6 && m < 120 + 1e-6;
+            // Back in the muon pair's rest frame (with no kT kick the beams stay on the z
+            // axis there), the mu- of the record must make the angle theta* of the matrix
+            // element with the incoming quark: +z if beam 1 gave the quark, -z if beam 2 did.
+            // Nothing else ties the record's mu- and mu+ to the asymmetry the program reports.
+            double bx, by, bz;
+            pair.betaVector(bx, by, bz);
+            const Vec4 rest = muMinus.boosted(-bx, -by, -bz);
+            const double cosToZ = rest.pz / rest.p();
+            angleOk &= ev.particles[2].id == pdg::muon && ev.particles[3].id == -pdg::muon &&
+                       ev.particles[0].id == -ev.particles[1].id &&
+                       std::abs((ev.particles[0].id > 0 ? cosToZ : -cosToZ) - ev.cosThetaStar) < 1e-9;
         }
         Event ej;
         if (jets.generate(rng, ej) > 0) jetOk &= close(ej.sumMomentum(-1), ej.sumMomentum(1), 1e-6 * 13000);
     }
     check(dyOk, "Drell-Yan: four-momentum conserved in every event");
     check(massOk, "Drell-Yan: dimuon mass inside the requested window");
+    check(angleOk, "Drell-Yan: the record's mu- makes the generated angle theta* with the incoming quark");
     check(jetOk, "Dijets: four-momentum conserved in every event");
     const double sigmaNb = sumDY / n / 1e3;
     std::cout << "    (toy sigma(pp -> Z -> mu mu, 60-120 GeV, 13 TeV) = " << sigmaNb << " nb; LHC measures ~1.9 nb)\n";
@@ -182,29 +231,48 @@ static void testCrossSections() {
     Event ev;
 
     // Drell-Yan, 60 < M < 120 GeV, in ln M^2 and y (the generator uses a Breit-Wigner variable):
-    //   sigma = int dM^2/s dy sum_q [f_q(x1) f_qbar(x2) + f_qbar(x1) f_q(x2)] sigmahat_q(M^2).
-    const double dyGrid = GEV2_TO_PB * simpson([&](double lnM2) {
-        const double m2 = std::exp(lnM2), tau = m2 / s, yMax = -0.5 * std::log(tau);
-        double sigmaHat[4]; // integrated over cos(theta); Simpson is exact for this quadratic
-        for (int q = 1; q <= 3; ++q)
-            sigmaHat[q] = simpson([&](double c) { return DrellYan::dSigmaDCosTheta(q, m2, c); }, -1, 1, 2);
-        const auto dSigmaDy = [&](double y) {
-            const double x1 = std::sqrt(tau) * std::exp(y), x2 = std::sqrt(tau) * std::exp(-y);
-            double sum = 0;
-            for (int q = 1; q <= 3; ++q)
-                sum += (pdf.f(q, x1) * pdf.f(-q, x2) + pdf.f(-q, x1) * pdf.f(q, x2)) * sigmaHat[q];
-            return sum;
-        };
-        return m2 / s * simpson(dSigmaDy, -yMax, yMax, 60); // dM^2 = M^2 d(ln M^2)
-    }, std::log(60.0 * 60.0), std::log(120.0 * 120.0), 200);
+    //   sigma = int dM^2/s dy sum_q [f_q(x1) f_qbar(x2) + f_qbar(x1) f_q(x2)] sigmahat_q(M^2),
+    // and the same with sigmahat_q replaced by sigmahat_F - sigmahat_B, the parts with the mu-
+    // on the quark's side (cos theta > 0) and on the other: the numerator of A_FB.
+    const auto dyGrid = [&](auto partonic) {
+        return GEV2_TO_PB * simpson([&](double lnM2) {
+            const double m2 = std::exp(lnM2), tau = m2 / s, yMax = -0.5 * std::log(tau);
+            double sigmaHat[4];
+            for (int q = 1; q <= 3; ++q) sigmaHat[q] = partonic(q, m2);
+            const auto dSigmaDy = [&](double y) {
+                const double x1 = std::sqrt(tau) * std::exp(y), x2 = std::sqrt(tau) * std::exp(-y);
+                double sum = 0;
+                for (int q = 1; q <= 3; ++q)
+                    sum += (pdf.f(q, x1) * pdf.f(-q, x2) + pdf.f(-q, x1) * pdf.f(q, x2)) * sigmaHat[q];
+                return sum;
+            };
+            return m2 / s * simpson(dSigmaDy, -yMax, yMax, 60); // dM^2 = M^2 d(ln M^2)
+        }, std::log(60.0 * 60.0), std::log(120.0 * 120.0), 200);
+    };
+    // d(sigma)/d(cos theta) is quadratic in cos theta: Simpson's rule with two intervals is exact.
+    const auto overCos = [](int q, double m2, double lo, double hi) {
+        return simpson([&](double c) { return DrellYan::dSigmaDCosTheta(q, m2, c); }, lo, hi, 2);
+    };
+    const double dyTotal = dyGrid([&](int q, double m2) { return overCos(q, m2, -1, 1); });
+    const double dyForwardMinusBackward =
+        dyGrid([&](int q, double m2) { return overCos(q, m2, 0, 1) - overCos(q, m2, -1, 0); });
     DrellYan dy(pdf, DrellYanConfig{sqrtS, 60, 120, 2.0});
-    double sumW = 0, sumW2 = 0;
+    struct Sums { double w = 0, w2 = 0; void add(double v) { w += v; w2 += v * v; } };
+    Sums dyAll, dyForward, dyBackward; // forward: the mu- on the quark's side, cos(theta*) > 0
     for (long i = 0; i < n; ++i) {
         const double w = dy.generate(rng, ev);
-        sumW += w;
-        sumW2 += w * w;
+        dyAll.add(w);
+        (ev.cosThetaStar > 0 ? dyForward : dyBackward).add(w);
     }
-    checkAgainstGrid("Drell-Yan", sumW, sumW2, n, dyGrid);
+    checkAgainstGrid("Drell-Yan", dyAll.w, dyAll.w2, n, dyTotal);
+    // The sign of cos(theta*) when the quark comes from beam 2 decides A_FB but not the
+    // cross section, so only the asymmetry of the generated events can check it.
+    const double afb = (dyForward.w - dyBackward.w) / (dyForward.w + dyBackward.w);
+    const double afbError = asymmetryError(dyForward.w, dyForward.w2, dyBackward.w, dyBackward.w2);
+    std::cout << "    (Drell-Yan A_FB: Monte Carlo " << afb << " +- " << afbError << ", grid "
+              << dyForwardMinusBackward / dyTotal << ")\n";
+    check(std::abs(afb - dyForwardMinusBackward / dyTotal) < 5 * afbError,
+          "Drell-Yan: A_FB of the generated events = (sigma_F - sigma_B) / sigma from direct integration");
 
     // Dijets, one subprocess at a time (each event records its own), in ln pT (the
     // generator uses 1/pT^2); the PDFs vanish for x >= 1, which enforces energy conservation:
@@ -244,7 +312,6 @@ static void testCrossSections() {
     });
     QCDDijet jets(pdf, jc);
     const long nJets = 50000; // qq -> qq is only about 1% of the events
-    struct Sums { double w = 0, w2 = 0; void add(double v) { w += v; w2 += v * v; } };
     Sums gg, qg, qq, side[2];  // side: w * sign(y_quark - y_gluon), by the beam the quark came from
     double sideW[2] = {0, 0};  // weight of those events, for the printout
     for (long i = 0; i < nJets; ++i) {
@@ -261,9 +328,9 @@ static void testCrossSections() {
             // the PDFs; the sign of y_quark alone would.) The swap does not change the
             // cross section at all, so only a correlation like this can test it.
             const int q = std::abs(ev.particles[2].id) <= pdg::b ? 2 : 3, g = q == 2 ? 3 : 2;
-            const double dy = ev.particles[q].p.rapidity() - ev.particles[g].p.rapidity();
+            const double deltaY = ev.particles[q].p.rapidity() - ev.particles[g].p.rapidity();
             const int beam = ev.particles[0].id != pdg::gluon ? 0 : 1;
-            side[beam].add(dy > 0 ? w : -w);
+            side[beam].add(deltaY > 0 ? w : -w);
             sideW[beam] += w;
         }
     }

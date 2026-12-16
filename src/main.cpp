@@ -299,7 +299,9 @@ int main(int argc, char** argv) {
             {"dy_rapidity.csv", "dsigma/dy [pb]", Histogram("Dimuon rapidity", "y(mu+ mu-)", 24, -6, 6)},
             // The kick is Gaussian in kx and ky, so pT is Rayleigh distributed and 5 kT holds essentially all of it.
             {"dy_ptZ.csv", "dsigma/dpT [pb/GeV]", Histogram("Dimuon transverse momentum", "pT(mu+ mu-) [GeV]", 20, 0, 5 * std::max(opt.kT, 1.0))},
-            {"dy_muon_pt.csv", "dsigma/dpT [pb/GeV]", Histogram("Muon transverse momentum (both muons)", "pT(mu) [GeV]", 30, 0, 75)},
+            // A muon carries at most M/2 + pT(mu mu) across the beam, so with pT(mu mu) < 5 kT
+            // this holds every muon of the window: 0-75 GeV (2.5 GeV bins) by default.
+            {"dy_muon_pt.csv", "dsigma/dpT [pb/GeV]", Histogram("Muon transverse momentum (both muons)", "pT(mu) [GeV]", 30, 0, std::max(75.0, opt.massMax / 2 + 5 * opt.kT))},
             {"dy_muon_eta.csv", "dsigma/deta [pb]", Histogram("Muon pseudorapidity (both muons)", "eta(mu)", 32, -8, 8)},
             {"dy_costheta.csv", "dsigma/dcos [pb]", Histogram("Decay angle: quark vs mu- in dimuon rest frame", "cos(theta*)", 20, -1, 1)},
         };
@@ -413,7 +415,7 @@ int main(int argc, char** argv) {
                   << " +- " << std::setprecision(2) << asymmetryError(forward, forward2, backward, backward2) << "\n";
         std::cout << " Expected events in 140 fb^-1 (LHC Run 2): " << std::setprecision(3)
                   << std::scientific << fid * 140e3 << std::defaultfloat << "\n";
-    } else {
+    } else if (!channelXsec.empty()) {
         std::cout << " Share of the cross section by subprocess:\n";
         std::vector<std::pair<double, std::string>> sorted;
         for (const auto& [name, w] : channelXsec) sorted.push_back({w * invN, name});
@@ -425,8 +427,12 @@ int main(int argc, char** argv) {
     }
     std::cout << std::setprecision(4);
     std::cout << " Points inside phase space: " << 100.0 * stats.nonZero / stats.n << " %\n";
-    std::cout << " Weight efficiency <w>/max: " << sigma / stats.maxW
-              << "   (fraction kept if you unweighted the events)\n";
+    if (stats.nonZero > 0)
+        std::cout << " Weight efficiency <w>/max: " << sigma / stats.maxW
+                  << "   (fraction kept if you unweighted the events)\n";
+    else // every weight is 0 (cuts at the kinematic limit, or very few events), so <w>/max is 0/0
+        std::cout << " Weight efficiency <w>/max: none, no event fell inside the phase space"
+                  << " (generate more events or move the cuts away from the kinematic limit)\n";
     std::cout << " Run time                 : " << std::setprecision(3) << seconds << " s";
     if (seconds > 0) std::cout << "  (" << std::setprecision(3) << stats.n / seconds / 1e6 << " M events/s)";
     std::cout << "\n";

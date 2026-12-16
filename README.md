@@ -5,7 +5,7 @@ the Large Hadron Collider (LHC). It predicts **how often** a given kind of colli
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
 simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,000
-lines of code, excluding comments and blank lines (1,450 with them, plus 400 lines of
+lines of code, excluding comments and blank lines (1,480 with them, plus 470 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
@@ -405,7 +405,7 @@ in the directory.
 | `--show N` | 3 | Print the first N events in full |
 | `--quiet` | off | Don't draw text histograms |
 | `--check-pdf` | off | Print the PDF sum rules and exit |
-| `--mmin`, `--mmax` | 60, 120 | Drell–Yan: muon-pair mass window in GeV |
+| `--mmin`, `--mmax` | 60, 120 | Drell–Yan: muon-pair mass window in GeV; the muon pT histogram spans 0 to M_max/2 + 5K, where K is `--kt` (at least 0–75 GeV) |
 | `--kt K` | 2 | Drell–Yan: width of the toy sideways kick in GeV (0 = off); the pT(μμ) histogram spans 0–5K (at least 0–5 GeV) |
 | `--ptmin P` | 50 | Dijets: minimum parton pT in GeV; at least 5, below which α_s(pT) is no longer small |
 | `--ymax Y` | 4.5 | Dijets: maximum \|rapidity\| of each parton |
@@ -484,20 +484,20 @@ known independently of it:
 | PDF sum rules | 2 net up quarks, 1 net down quark, no net strangeness and 100 % of the momentum, each to 10⁻⁶. The valence differences u − ū and d − d̄ are integrated as differences: on their own the sea and gluon number densities grow like x^(a−1) with a < 0 and have no finite integral |
 | Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ(Z→qq̄, one colour) Γ(Z→μμ) / (N_c M_Z² Γ_Z²) to 1 %, for an up-type and a down-type quark (the only place the d-quark Z couplings are checked). With the colour-summed width Γ(Z→qq̄) = N_c Γ(one colour) the denominator would carry N_c² |
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
-| Asymmetry | Above the Z peak the μ⁻ prefers the quark direction |
-| Conservation | Four-momentum is conserved in every generated event; a reused event record is fully reset |
-| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan; dijets gg → gg, qg → qg and qq → qq). This checks every Jacobian and phase-space factor, and the identical-parton factors of ½ in gg → gg and qq → qq |
+| Asymmetry | Above the Z peak the μ⁻ prefers the quark direction, and the whole angular distribution dσ̂/d cos θ for uū and dd̄ → μ⁺μ⁻ matches the PDG's γ + Z + interference formula, which is written with vector and axial couplings instead of helicity amplitudes (*Review of Particle Physics* 2026, Electroweak Model review, eqs. 10.47–10.49, at tree level), to 10⁻¹² at seven masses from 40 to 200 GeV. This pins the size of the asymmetry and its swing through the Z peak, which the peak and QED checks cannot see |
+| Conservation | Four-momentum is conserved in every generated event; seen from the muon pair's rest frame, the record's μ⁻ makes the generated angle θ* with the incoming quark; a reused event record is fully reset |
+| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan; dijets gg → gg, qg → qg and qq → qq), and so does the forward-backward asymmetry of the generated Drell–Yan events. This checks every Jacobian and phase-space factor, the identical-parton factors of ½ in gg → gg and qq → qq, and the sign of cos θ* when the quark comes from beam 2, which A_FB depends on but the cross section does not |
 | Running α_s | α_s(M_Z) = 0.118 and decreases with energy |
 | Matrix elements | All eight 2 → 2 formulas give the exact fractions worked out by hand from Ellis–Stirling–Webber Table 7.1 at two (ŝ, t̂, û) points (e.g. gg → gg = 243/8 at 90°), so a wrong coefficient, colour factor or sign anywhere fails |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
 | Beam assignment | In qg → qg the outgoing quark comes out on the side of the beam it came from (t-channel gluon exchange). This is the only visible effect of the t̂ ↔ û swap for a gluon from beam 1, which leaves the cross section unchanged |
-| Command line | A `--ptmin` below 5 GeV, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options; an option of the other process draws a warning and is otherwise ignored (a dijet run with an upside-down mass window still runs) |
+| Command line | A `--ptmin` below 5 GeV, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options; an option of the other process draws a warning and is otherwise ignored (a dijet run with an upside-down mass window still runs); a dijet run just above threshold, where no event lands inside the phase space, says so instead of printing the weight efficiency as nan |
 | Smoke runs | Each process generates 2,000 events end to end and writes its CSV files into `build/smoke_out/` |
 
 Every push and pull request also runs all of this on GitHub Actions
 (`.github/workflows/ci.yml`) on Linux, macOS and Windows: a CMake build with compiler
-warnings treated as errors (on GCC and Clang), `ctest`, and then `scripts/plot.py` on the
-smoke runs' CSV files, which must produce all eleven PNGs.
+warnings treated as errors (GCC, Clang and MSVC alike), `ctest`, and then `scripts/plot.py`
+on the smoke runs' CSV files, which must produce all eleven PNGs.
 
 **Comparison with real LHC measurements.** The Drell–Yan rows use the experiments' own
 definitions. A *total* cross section counts every muon pair in the mass window, whichever
