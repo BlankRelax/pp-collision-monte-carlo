@@ -5,7 +5,7 @@ the Large Hadron Collider (LHC). It predicts **how often** a given kind of colli
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
 simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,000
-lines of code, excluding comments and blank lines (1,450 with them, plus 400 lines of
+lines of code, excluding comments and blank lines (1,450 with them, plus 470 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
@@ -484,9 +484,9 @@ known independently of it:
 | PDF sum rules | 2 net up quarks, 1 net down quark, no net strangeness and 100 % of the momentum, each to 10⁻⁶. The valence differences u − ū and d − d̄ are integrated as differences: on their own the sea and gluon number densities grow like x^(a−1) with a < 0 and have no finite integral |
 | Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ(Z→qq̄, one colour) Γ(Z→μμ) / (N_c M_Z² Γ_Z²) to 1 %, for an up-type and a down-type quark (the only place the d-quark Z couplings are checked). With the colour-summed width Γ(Z→qq̄) = N_c Γ(one colour) the denominator would carry N_c² |
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
-| Asymmetry | Above the Z peak the μ⁻ prefers the quark direction |
-| Conservation | Four-momentum is conserved in every generated event; a reused event record is fully reset |
-| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan; dijets gg → gg, qg → qg and qq → qq). This checks every Jacobian and phase-space factor, and the identical-parton factors of ½ in gg → gg and qq → qq |
+| Asymmetry | Above the Z peak the μ⁻ prefers the quark direction, and the whole angular distribution dσ̂/d cos θ for uū and dd̄ → μ⁺μ⁻ matches the PDG's γ + Z + interference formula, which is written with vector and axial couplings instead of helicity amplitudes (*Review of Particle Physics* 2026, Electroweak Model review, eqs. 10.47–10.49, at tree level), to 10⁻¹² at seven masses from 40 to 200 GeV. This pins the size of the asymmetry and its swing through the Z peak, which the peak and QED checks cannot see |
+| Conservation | Four-momentum is conserved in every generated event; seen from the muon pair's rest frame, the record's μ⁻ makes the generated angle θ* with the incoming quark; a reused event record is fully reset |
+| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan; dijets gg → gg, qg → qg and qq → qq), and so does the forward-backward asymmetry of the generated Drell–Yan events. This checks every Jacobian and phase-space factor, the identical-parton factors of ½ in gg → gg and qq → qq, and the sign of cos θ* when the quark comes from beam 2, which A_FB depends on but the cross section does not |
 | Running α_s | α_s(M_Z) = 0.118 and decreases with energy |
 | Matrix elements | All eight 2 → 2 formulas give the exact fractions worked out by hand from Ellis–Stirling–Webber Table 7.1 at two (ŝ, t̂, û) points (e.g. gg → gg = 243/8 at 90°), so a wrong coefficient, colour factor or sign anywhere fails |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
