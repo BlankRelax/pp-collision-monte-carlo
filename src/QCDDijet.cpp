@@ -102,13 +102,13 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     const double mQQb = ME::qqbarSame(sh, th, uh), mQQbToQpQpb = ME::qqbarToQpQpbar(sh, th, uh);
     const double mQQbToGG = 0.5 * ME::qqbarToGG(sh, th, uh);
 
-    for (int a = 0; a < kPartons; ++a) {
-        const int i = partons[a];
-        const double fi = f1[a];
+    for (int k1 = 0; k1 < kPartons; ++k1) {
+        const int i = partons[k1];
+        const double fi = f1[k1];
         if (fi <= 0) continue;
-        for (int b = 0; b < kPartons; ++b) {
-            const int j = partons[b];
-            const double fj = f2[b];
+        for (int k2 = 0; k2 < kPartons; ++k2) {
+            const int j = partons[k2];
+            const double fj = f2[k2];
             if (fj <= 0) continue;
             const double lum = fi * fj * norm;
             const bool gi = i == pdg::gluon, gj = j == pdg::gluon;

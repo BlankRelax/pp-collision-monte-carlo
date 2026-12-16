@@ -7,10 +7,12 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# -Wshadow is not part of -Wall -Wextra, but MSVC's /W4 reports a local that hides
+# another (C4456); asking GCC and Clang for it too keeps the three compilers in step.
 if(MSVC)
   add_compile_options(/W4)
 else()
-  add_compile_options(-Wall -Wextra -Wpedantic)
+  add_compile_options(-Wall -Wextra -Wpedantic -Wshadow)
 endif()
 
 # The physics, as a library shared by the program and the tests.

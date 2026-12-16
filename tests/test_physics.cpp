@@ -261,9 +261,9 @@ static void testCrossSections() {
             // the PDFs; the sign of y_quark alone would.) The swap does not change the
             // cross section at all, so only a correlation like this can test it.
             const int q = std::abs(ev.particles[2].id) <= pdg::b ? 2 : 3, g = q == 2 ? 3 : 2;
-            const double dy = ev.particles[q].p.rapidity() - ev.particles[g].p.rapidity();
+            const double deltaY = ev.particles[q].p.rapidity() - ev.particles[g].p.rapidity();
             const int beam = ev.particles[0].id != pdg::gluon ? 0 : 1;
-            side[beam].add(dy > 0 ? w : -w);
+            side[beam].add(deltaY > 0 ? w : -w);
             sideW[beam] += w;
         }
     }
