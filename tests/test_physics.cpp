@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -324,16 +325,48 @@ static void testCrossSections() {
         for (int q : quarks) sum += pdf.xf(q, x1) * pdf.xf(q, x2) * 0.5 * ME::qqSame(sh, th, uh);
         return sum;
     });
+    // The other five subprocesses, each with its flavour sum written out here rather than taken
+    // from the generator's channel list: qq' -> qq' for every pair of different flavours,
+    // quarks or antiquarks; three for a quark and its own antiquark, where q qbar -> q' qbar'
+    // can make any of the nf - 1 other flavours and q qbar -> gg has the 1/2 of two identical
+    // gluons; and gg -> q qbar, which can make any of the nf flavours.
+    const auto quarkLuminosity = [&](double x1, double x2, auto use) { // sum of x1 f_i x2 f_j over pairs used
+        const ToyPDF::Set p1 = pdf.xfAll(x1), p2 = pdf.xfAll(x2);
+        double sum = 0;
+        for (int i : quarks)
+            for (int j : quarks)
+                if (use(i, j)) sum += p1.xf(i) * p2.xf(j);
+        return sum;
+    };
+    const auto different = [](int i, int j) { return i != j && i != -j; };
+    const auto conjugate = [](int i, int j) { return i == -j; };
+    const int nf = jc.nfFinal;
+    const double qqPrimeGrid = dijetGrid(jc, [&](double x1, double x2, double sh, double th, double uh) {
+        return quarkLuminosity(x1, x2, different) * ME::qqPrime(sh, th, uh);
+    });
+    const double qqbarSameGrid = dijetGrid(jc, [&](double x1, double x2, double sh, double th, double uh) {
+        return quarkLuminosity(x1, x2, conjugate) * ME::qqbarSame(sh, th, uh);
+    });
+    const double qqbarToOtherGrid = dijetGrid(jc, [&](double x1, double x2, double sh, double th, double uh) {
+        return quarkLuminosity(x1, x2, conjugate) * (nf - 1) * ME::qqbarToQpQpbar(sh, th, uh);
+    });
+    const double qqbarToGGGrid = dijetGrid(jc, [&](double x1, double x2, double sh, double th, double uh) {
+        return quarkLuminosity(x1, x2, conjugate) * 0.5 * ME::qqbarToGG(sh, th, uh);
+    });
+    const double ggToQQbarGrid = dijetGrid(jc, [&](double x1, double x2, double sh, double th, double uh) {
+        return pdf.xf(pdg::gluon, x1) * pdf.xf(pdg::gluon, x2) * nf * ME::ggToQQbar(sh, th, uh);
+    });
     QCDDijet jets(pdf, jc);
-    const long nJets = 50000; // qq -> qq is only about 1% of the events
-    Sums gg, qg, qq, side[2];  // side: w * sign(y_quark - y_gluon), by the beam the quark came from
+    // q qbar -> gg and q qbar -> q' qbar' are 0.1 % of the events each: 200,000 events bring
+    // their errors to about 9 %, enough to see a missing factor 1/2.
+    const long nJets = 200000;
+    std::map<std::string, Sums> byChannel; // the weights of each subprocess, by the event's label
+    Sums side[2];              // w * sign(y_quark - y_gluon), by the beam the quark came from
     double sideW[2] = {0, 0};  // weight of those events, for the printout
     for (long i = 0; i < nJets; ++i) {
         const double w = jets.generate(rng, ev);
-        if (ev.channel == "gg -> gg") gg.add(w);
-        if (ev.channel == "qq -> qq") qq.add(w);
+        byChannel[ev.channel].add(w);
         if (ev.channel == "qg -> qg") {
-            qg.add(w);
             // The t <-> u swap for a gluon from beam 1 (QCDDijet.cpp) decides which way the
             // outgoing quark goes: t-channel gluon exchange keeps it nearer than the gluon
             // to the direction of the beam it came from, so y_quark - y_gluon is mostly
@@ -348,9 +381,20 @@ static void testCrossSections() {
             sideW[beam] += w;
         }
     }
-    checkAgainstGrid("Dijets, gg -> gg", gg.w, gg.w2, nJets, ggGrid);
-    checkAgainstGrid("Dijets, qg -> qg", qg.w, qg.w2, nJets, qgGrid);
-    checkAgainstGrid("Dijets, qq -> qq", qq.w, qq.w2, nJets, qqGrid, 0.1);
+    // The required precision follows each subprocess's share of the events (gg -> gg 54 %,
+    // qg -> qg 38 %, qq' -> qq' 4 %, gg -> q qbar 1.6 %, qq -> qq and q qbar -> q qbar 1 %).
+    const auto checkChannel = [&](const std::string& label, double grid, double precision) {
+        const Sums& c = byChannel[label];
+        checkAgainstGrid("Dijets, " + label, c.w, c.w2, nJets, grid, precision);
+    };
+    checkChannel("gg -> gg", ggGrid, 0.02);
+    checkChannel("qg -> qg", qgGrid, 0.02);
+    checkChannel("qq -> qq", qqGrid, 0.1);
+    checkChannel("qq' -> qq'", qqPrimeGrid, 0.05);
+    checkChannel("gg -> q qbar", ggToQQbarGrid, 0.1);
+    checkChannel("q qbar -> q qbar", qqbarSameGrid, 0.1);
+    checkChannel("q qbar -> q' qbar'", qqbarToOtherGrid, 0.25);
+    checkChannel("q qbar -> gg", qqbarToGGGrid, 0.25);
     for (int beam : {0, 1}) {
         const double mean = side[beam].w / nJets, err = std::sqrt((side[beam].w2 / nJets - mean * mean) / nJets);
         std::cout << "    (qg -> qg, quark from beam " << beam + 1 << ": <sign(y_quark - y_gluon)> = "
@@ -368,10 +412,11 @@ static void testCrossSections() {
     // section to see (2 % for ln instead of acosh), but no parton would reach the limit.
     const DijetConfig tevatron{1960, 50, 4.5, 5};
     QCDDijet jetsTevatron(pdf, tevatron);
+    const long nTevatron = 50000;
     Sums ggTevatron;
     long inside = 0;
     double yFurthest = 0; // the largest |y| of a parton in an event inside the phase space
-    for (long i = 0; i < nJets; ++i) {
+    for (long i = 0; i < nTevatron; ++i) {
         const double w = jetsTevatron.generate(rng, ev);
         if (w > 0) {
             ++inside;
@@ -379,10 +424,10 @@ static void testCrossSections() {
         }
         if (ev.channel == "gg -> gg") ggTevatron.add(w);
     }
-    checkAgainstGrid("Dijets at 1960 GeV, gg -> gg", ggTevatron.w, ggTevatron.w2, nJets, dijetGrid(tevatron, ggSum));
-    std::cout << "    (dijets at 1960 GeV: " << 100.0 * inside / nJets << " % of the points inside the phase space, partons out to |y| = "
+    checkAgainstGrid("Dijets at 1960 GeV, gg -> gg", ggTevatron.w, ggTevatron.w2, nTevatron, dijetGrid(tevatron, ggSum));
+    std::cout << "    (dijets at 1960 GeV: " << 100.0 * inside / nTevatron << " % of the points inside the phase space, partons out to |y| = "
               << yFurthest << ")\n";
-    check(3 * inside > 2 * nJets && yFurthest > 3.6,
+    check(3 * inside > 2 * nTevatron && yFurthest > 3.6,
           "Dijets at 1960 GeV: rapidities are drawn up to the kinematic limit |y| = 3.67, not to the cut at 4.5");
 }
 
