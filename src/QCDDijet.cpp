@@ -49,6 +49,11 @@ enum MatrixElementId { GG_GG, GG_QQBAR, QG_QG, GQ_QG, QQ_SAME, QQ_PRIME, QQBAR_S
 } // namespace
 
 QCDDijet::QCDDijet(const ToyPDF& pdf, DijetConfig cfg) : pdf_(pdf), cfg_(cfg) {
+    // No parton comes out with more energy, pT cosh y, than one beam brings in, sqrt(s)/2
+    // (x1 or x2 would exceed 1), so above pTMin none reaches |y| = acosh(sqrt(s) / (2 pTMin)).
+    // Drawing rapidities beyond that, when yMax is larger, would only add points of weight 0.
+    ySample_ = std::min(cfg_.yMax, std::acosh(cfg_.sqrtS / (2 * cfg_.pTMin)));
+
     // Every (initial pair -> final pair) channel, for every pair of partons from the two
     // beams. generate() weights each with the PDFs and its matrix element.
     const int nf = std::min(cfg_.nfFinal, kMaxNf);
@@ -102,10 +107,11 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     const double pT = std::sqrt(pT2);
     const double jacPT2 = pT2 * pT2 * (a - b); // d(pT^2) = pT^4 (a - b) dr
 
-    // 2) Rapidities of the two outgoing partons, uniform in [-yMax, yMax].
-    const double y3 = rng.uniform(-cfg_.yMax, cfg_.yMax);
-    const double y4 = rng.uniform(-cfg_.yMax, cfg_.yMax);
-    const double jacY = (2 * cfg_.yMax) * (2 * cfg_.yMax);
+    // 2) Rapidities of the two outgoing partons, uniform in [-yMax, yMax], or in the
+    //    narrower range that partons above pTMin can reach at all (see the constructor).
+    const double y3 = rng.uniform(-ySample_, ySample_);
+    const double y4 = rng.uniform(-ySample_, ySample_);
+    const double jacY = (2 * ySample_) * (2 * ySample_);
 
     // 3) Momentum conservation fixes the incoming momentum fractions. One exponential
     //    per rapidity serves x1, x2, the Mandelstam variables and the four-momenta.

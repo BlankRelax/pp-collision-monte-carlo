@@ -293,16 +293,22 @@ int main(int argc, char** argv) {
         process = std::make_unique<DrellYan>(pdf, DrellYanConfig{opt.sqrtS, opt.massMin, opt.massMax, opt.kT});
         forwardByMass.emplace("forward", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax);
         backwardByMass.emplace("backward", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax);
+        // A pair of mass M has |y| < ln(sqrt(s) / M), where x1 or x2 reaches 1, so the lightest
+        // pairs spread furthest. The rapidity plot reaches that limit for the lowest mass,
+        // rounded up, and the muons' pseudorapidity plot 2 units more for the decay: -6 to 6
+        // and -8 to 8 at the default window and anything narrower. (Logarithms taken apart,
+        // because sqrt(s) / M can overflow.)
+        const double yEdge = std::max(6.0, std::ceil(std::log(opt.sqrtS) - std::log(opt.massMin)));
         plots = {
             // 0.5 GeV bins at the default window, fine enough to show the 2.5 GeV width of the Z.
             {"dy_mass.csv", "dsigma/dM [pb/GeV]", Histogram("Dimuon invariant mass", "M(mu+ mu-) [GeV]", 120, opt.massMin, opt.massMax)},
-            {"dy_rapidity.csv", "dsigma/dy [pb]", Histogram("Dimuon rapidity", "y(mu+ mu-)", 24, -6, 6)},
+            {"dy_rapidity.csv", "dsigma/dy [pb]", Histogram("Dimuon rapidity", "y(mu+ mu-)", 24, -yEdge, yEdge)},
             // The kick is Gaussian in kx and ky, so pT is Rayleigh distributed and 5 kT holds essentially all of it.
             {"dy_ptZ.csv", "dsigma/dpT [pb/GeV]", Histogram("Dimuon transverse momentum", "pT(mu+ mu-) [GeV]", 20, 0, 5 * std::max(opt.kT, 1.0))},
             // A muon carries at most M/2 + pT(mu mu) across the beam, so with pT(mu mu) < 5 kT
             // this holds every muon of the window: 0-75 GeV (2.5 GeV bins) by default.
             {"dy_muon_pt.csv", "dsigma/dpT [pb/GeV]", Histogram("Muon transverse momentum (both muons)", "pT(mu) [GeV]", 30, 0, std::max(75.0, opt.massMax / 2 + 5 * opt.kT))},
-            {"dy_muon_eta.csv", "dsigma/deta [pb]", Histogram("Muon pseudorapidity (both muons)", "eta(mu)", 32, -8, 8)},
+            {"dy_muon_eta.csv", "dsigma/deta [pb]", Histogram("Muon pseudorapidity (both muons)", "eta(mu)", 32, -yEdge - 2, yEdge + 2)},
             {"dy_costheta.csv", "dsigma/dcos [pb]", Histogram("Decay angle: quark vs mu- in dimuon rest frame", "cos(theta*)", 20, -1, 1)},
         };
         analyse = [&](const Event& ev) {
@@ -413,8 +419,10 @@ int main(int argc, char** argv) {
                   << std::setprecision(1) << 100 * 0.5 * asymmetryError(fiducial, fiducial2, rejected, rejected2) << " %\n";
         std::cout << " Forward-backward asym.  : A_FB = " << std::setprecision(3) << (forward - backward) / (forward + backward)
                   << " +- " << std::setprecision(2) << asymmetryError(forward, forward2, backward, backward2) << "\n";
-        std::cout << " Expected events in 140 fb^-1 (LHC Run 2): " << std::setprecision(3)
-                  << std::scientific << fid * 140e3 << std::defaultfloat << "\n";
+        // Events = cross section x integrated luminosity (140 fb^-1 = 140,000 pb^-1): every pair
+        // produced, and the part of them a detector would see.
+        std::cout << " Expected in 140 fb^-1 (LHC Run 2): " << std::setprecision(3) << std::scientific
+                  << sigma * 140e3 << " muon pairs, " << fid * 140e3 << " of them seen" << std::defaultfloat << "\n";
     } else if (!channelXsec.empty()) {
         std::cout << " Share of the cross section by subprocess:\n";
         std::vector<std::pair<double, std::string>> sorted;
