@@ -5,7 +5,7 @@ the Large Hadron Collider (LHC). It predicts **how often** a given kind of colli
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
 simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,000
-lines of code, excluding comments and blank lines (1,510 with them, plus 510 lines of
+lines of code, excluding comments and blank lines (1,520 with them, plus 510 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
@@ -415,7 +415,7 @@ in the directory.
 | `--show N` | 3 | Print the first N events in full |
 | `--quiet` | off | Don't draw text histograms |
 | `--check-pdf` | off | Print the PDF sum rules and exit |
-| `--mmin`, `--mmax` | 60, 120 | Drell–Yan: muon-pair mass window in GeV; the muon pT histogram spans 0 to M_max/2 + 5K, where K is `--kt` (at least 0–75 GeV) |
+| `--mmin`, `--mmax` | 60, 120 | Drell–Yan: muon-pair mass window in GeV; the muon pT histogram spans 0 to M_max/2 + 5K, where K is `--kt` (at least 0–75 GeV), and the pair's rapidity histogram reaches its kinematic limit ±ln(√s/M_min), rounded up (at least ±6; the muon η histogram 2 more) |
 | `--kt K` | 2 | Drell–Yan: width of the toy sideways kick in GeV (0 = off); the pT(μμ) histogram spans 0–5K (at least 0–5 GeV) |
 | `--ptmin P` | 50 | Dijets: minimum parton pT in GeV; at least 5, below which α_s(pT) is no longer small |
 | `--ymax Y` | 4.5 | Dijets: maximum \|rapidity\| of each parton |
@@ -502,7 +502,7 @@ known independently of it:
 | Matrix elements | All eight 2 → 2 formulas give the exact fractions worked out by hand from Ellis–Stirling–Webber Table 7.1 at two (ŝ, t̂, û) points (e.g. gg → gg = 243/8 at 90°), so a wrong coefficient, colour factor or sign anywhere fails |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
 | Beam assignment | In qg → qg the outgoing quark comes out on the side of the beam it came from (t-channel gluon exchange). This is the only visible effect of the t̂ ↔ û swap for a gluon from beam 1, which leaves the cross section unchanged |
-| Command line | A `--ptmin` below 5 GeV, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options; an option of the other process draws a warning and is otherwise ignored (a dijet run with an upside-down mass window still runs); a dijet run just above threshold, where no event lands inside the phase space, says so instead of printing the weight efficiency as nan |
+| Command line | A `--ptmin` below 5 GeV, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options; an option of the other process draws a warning and is otherwise ignored (a dijet run with an upside-down mass window still runs); a dijet run just above threshold, where no event lands inside the phase space, says so instead of printing the weight efficiency as nan; the dimuon rapidity plot of a 4–12 GeV window reaches its kinematic limit, \|y\| = 8.1, instead of stopping at ±6 |
 | Smoke runs | Each process generates 2,000 events end to end and writes its CSV files into `build/smoke_out/` |
 
 Every push and pull request also runs all of this on GitHub Actions

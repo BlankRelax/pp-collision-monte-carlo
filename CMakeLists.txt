@@ -84,6 +84,11 @@ add_test(NAME cli_no_event_in_phase_space COMMAND ppmc --process dijet --sqrts 1
 set_tests_properties(cli_no_event_in_phase_space PROPERTIES
   PASS_REGULAR_EXPRESSION "Weight efficiency <w>/max: none, no event fell inside the phase space")
 
+# The dimuon rapidity plot must reach the kinematic limit of the lightest pair in the window,
+# |y| = ln(sqrt(s) / M) = 8.09 for 4 GeV at 13 TeV, rounded up to 9, not stop at the default 6.
+add_test(NAME cli_dy_rapidity_range COMMAND ppmc --mmin 4 --mmax 12 --events 1e3 --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_dy_rapidity_range PROPERTIES PASS_REGULAR_EXPRESSION " -9\\.00 \\| ")
+
 # End-to-end smoke runs: each process generates 2,000 events and must get as far
 # as writing its CSV files into smoke_out/, which the CI workflow then feeds to
 # scripts/plot.py (.github/workflows/ci.yml).
