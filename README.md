@@ -5,7 +5,7 @@ the Large Hadron Collider (LHC). It predicts **how often** a given kind of colli
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
 simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,000
-lines of code, excluding comments and blank lines (1,480 with them, plus 470 lines of
+lines of code, excluding comments and blank lines (1,500 with them, plus 480 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
@@ -177,12 +177,17 @@ noisy. So the program samples **more often where the integrand is large** and gi
 those points proportionally **smaller weights**. The answer is the same, but it
 converges much faster. Two examples from the code:
 
-* **Z peak:** the dimuon mass² is sampled from a Breit–Wigner shape,
-  `M² = M_Z² + M_Z Γ_Z tan(ρ)` with `ρ` uniform, so most points sit right on the
-  resonance ([`src/DrellYan.cpp`](src/DrellYan.cpp)). Near the peak this is the same
-  shape as the mass plot at the top of the page; away from it the plot also carries the
-  photon, the interference and the parton densities, which is what makes its two wings
-  differ.
+* **Z peak and photon continuum:** four events in five draw their dimuon mass² from a
+  Breit–Wigner shape, `M² = M_Z² + M_Z Γ_Z tan(ρ)` with `ρ` uniform, so most points sit
+  right on the resonance ([`src/DrellYan.cpp`](src/DrellYan.cpp)). Near the peak this is
+  the same shape as the mass plot at the top of the page; away from it the plot also
+  carries the photon, the interference and the parton densities, which is what makes its
+  two wings differ. Far below the peak a Breit–Wigner is almost flat in M², while the
+  photon's rate falls like 1/M⁴, so the fifth event draws `1/M²` uniformly instead. Every
+  point is weighted by the density of the two shapes together, whichever one drew it
+  (*multi-channel* sampling, as the professional generators do). With the Breit–Wigner
+  alone, `--mmin 20 --mmax 200` gave its cross section to 3.4 % from 200,000 events; now
+  it is 0.2 %.
 * **Jets:** the cross section falls like 1/pT⁴, so `1/pT²` is sampled uniformly
   instead of `pT` ([`src/QCDDijet.cpp`](src/QCDDijet.cpp)).
 
@@ -222,12 +227,12 @@ close to what real PDF fits find at the energies relevant here.
 
 ### Step 2a — Drell–Yan: `q q̄ → γ*/Z → μ⁻ μ⁺` ([`src/DrellYan.cpp`](src/DrellYan.cpp))
 
-**Random variables** (six per event, plus one more draw to decide which quark flavour the
-event is and which proton the quark came from):
+**Random variables** (six per event, plus one draw to pick the shape `M²` comes from and
+one to decide which quark flavour the event is and which proton the quark came from):
 
 | Variable | Meaning | How it's sampled |
 |---|---|---|
-| `M²` | mass² of the muon pair = energy² of the colliding partons (ŝ) | Breit–Wigner around the Z |
+| `M²` | mass² of the muon pair = energy² of the colliding partons (ŝ) | Breit–Wigner around the Z (four events in five) or 1/M⁴ for the photon continuum |
 | `y` | rapidity (how boosted along the beam) of the muon pair | uniform in the allowed range |
 | `cos θ*` | angle of the μ⁻ in the pair's rest frame | uniform in [−1, 1] |
 | `φ` | azimuthal angle around the beam | uniform in [0, 2π] |
@@ -347,32 +352,32 @@ A default run prints something like this (abridged):
  Cuts    : 60 < M(mu mu) < 120 GeV
 
 --- First few events (lab frame, GeV) ---
-  Event 0:  u ubar -> gamma*/Z -> mu mu
-    weight = 1.206e+03 pb,  x1 = 0.00259,  x2 = 0.01874,  Q = 90.61 GeV
+  Event 0:  d dbar -> gamma*/Z -> mu mu
+    weight = 1.289e+03 pb,  x1 = 0.04578,  x2 = 0.00107,  Q = 90.80 GeV
     name  status             E        px        py         pz       pT       y
-    ubar  in             16.85      0.00      0.00      16.85     0.00
-    u     in            121.79      0.00      0.00    -121.79     0.00
-    mu-   out            48.84    -38.46    -15.27     -25.93    41.38   -0.59
-    mu+   out            89.82     39.80     15.52     -79.01    42.72   -1.37
-    momentum balance (in - out): (-0.016, -1.343, -0.244, 0.012)
+    d     in            297.60      0.00      0.00     297.60     0.00
+    dbar  in              6.93      0.00      0.00      -6.93     0.00
+    mu-   out           169.81    -40.33    -20.57     163.66    45.27    2.00
+    mu+   out           134.72     40.15     20.12     127.01    44.91    1.76
+    momentum balance (in - out): (-0.004, 0.181, 0.447, -0.004)
     (non-zero because of the toy kT kick; the rest of the proton, not simulated, recoils)
 
 --- Results ---
- Total cross section     : 1.065 +- 0.0014 nb
- Seen by a detector      : 428.3 +- 1.4 pb   (both muons pT > 25 GeV, |eta| < 2.5)
- Detector acceptance     : 40.2 +- 0.1 %
- Forward-backward asym.  : A_FB = 0.0701 +- 0.0026
- Expected events in 140 fb^-1 (LHC Run 2): 5.996e+07
+ Total cross section     : 1.067 +- 0.0015 nb
+ Seen by a detector      : 430 +- 1.5 pb   (both muons pT > 25 GeV, |eta| < 2.5)
+ Detector acceptance     : 40.3 +- 0.1 %
+ Forward-backward asym.  : A_FB = 0.0709 +- 0.0026
+ Expected events in 140 fb^-1 (LHC Run 2): 6.020e+07
 ```
 
 How to read the event record:
 
-* `in` rows are the two colliding partons. Here an anti-up quark carrying 0.26 % of
-  proton 1's momentum hit an up quark carrying 1.9 % of proton 2's.
+* `in` rows are the two colliding partons. Here a down quark carrying 4.6 % of proton 1's
+  momentum hit an anti-down quark carrying 0.11 % of proton 2's.
 * `out` rows are the final particles. `E, px, py, pz` is the four-momentum in GeV;
   `pT` is the momentum sideways to the beam (what detectors measure best); `y` is the
   rapidity (0 = perpendicular to the beam, large = close to the beam pipe).
-* Because x₂ > x₁, the system is boosted towards −z, so both muons have negative rapidity.
+* Because x₁ > x₂, the system is boosted towards +z, so both muons have positive rapidity.
 
 Each cross section, the acceptance and A_FB carry their statistical uncertainty (one
 standard error), so a change between two seeds, energies or mass windows can be judged
@@ -486,7 +491,7 @@ known independently of it:
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
 | Asymmetry | Above the Z peak the μ⁻ prefers the quark direction, and the whole angular distribution dσ̂/d cos θ for uū and dd̄ → μ⁺μ⁻ matches the PDG's γ + Z + interference formula, which is written with vector and axial couplings instead of helicity amplitudes (*Review of Particle Physics* 2026, Electroweak Model review, eqs. 10.47–10.49, at tree level), to 10⁻¹² at seven masses from 40 to 200 GeV. This pins the size of the asymmetry and its swing through the Z peak, which the peak and QED checks cannot see |
 | Conservation | Four-momentum is conserved in every generated event; seen from the muon pair's rest frame, the record's μ⁻ makes the generated angle θ* with the incoming quark; a reused event record is fully reset |
-| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan; dijets gg → gg, qg → qg and qq → qq), and so does the forward-backward asymmetry of the generated Drell–Yan events. This checks every Jacobian and phase-space factor, the identical-parton factors of ½ in gg → gg and qq → qq, and the sign of cos θ* when the quark comes from beam 2, which A_FB depends on but the cross section does not |
+| Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan from 60 to 120 GeV, and from 20 to 200 GeV, where the masses below 60 GeV, mostly photon exchange, make 40 % of the rate and the error must also be below 1 %, which a Breit–Wigner alone does not manage; dijets gg → gg, qg → qg and qq → qq), and so does the forward-backward asymmetry of the generated Drell–Yan events. This checks every Jacobian and phase-space factor, the identical-parton factors of ½ in gg → gg and qq → qq, and the sign of cos θ* when the quark comes from beam 2, which A_FB depends on but the cross section does not |
 | Running α_s | α_s(M_Z) = 0.118 and decreases with energy |
 | Matrix elements | All eight 2 → 2 formulas give the exact fractions worked out by hand from Ellis–Stirling–Webber Table 7.1 at two (ŝ, t̂, û) points (e.g. gg → gg = 243/8 at 90°), so a wrong coefficient, colour factor or sign anywhere fails |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
@@ -512,7 +517,7 @@ row.
 | Quantity | This toy | Real world | Comment |
 |---|---|---|---|
 | Total σ(pp → Z/γ* → μ⁺μ⁻), 66 < M < 116 GeV, 13 TeV | 1.05 nb | 1.981 ± 0.057 nb, ATLAS [1] | The full theory includes higher-order QCD corrections (about +20 %: the next-to-leading-order "K-factor" for inclusive Z production at the LHC is about 1.2, and the order after that adds only 2 % more [4]) and real PDFs. Getting within a factor 2 with toy PDFs and lowest-order physics is the expected level. |
-| Fiducial σ, both muons pT > 25 GeV and \|η\| < 2.5, 66 < M < 116 GeV, 13 TeV | 0.424 nb | 0.779 ± 0.017 nb, ATLAS [1] | Low by the same factor as the total (1.84 against 1.89): the toy gets the muons' angles and momenta about right; it is the overall rate that is short |
+| Fiducial σ, both muons pT > 25 GeV and \|η\| < 2.5, 66 < M < 116 GeV, 13 TeV | 0.426 nb | 0.779 ± 0.017 nb, ATLAS [1] | Low by the same factor as the total (1.83 against 1.88): the toy gets the muons' angles and momenta about right; it is the overall rate that is short |
 | Total σ, 60 < M < 120 GeV, 13 TeV | 1.07 nb | 1.91 ± 0.10 nb, CMS (preliminary) [2] | The wider window changes little: the Z peak dominates both numbers |
 | Total σ, 66 < M < 116 GeV, 7 TeV | 0.60 nb | 0.990 ± 0.024 nb, ATLAS [3] | Half the 13 TeV rate: at 7 TeV the colliding partons need twice the momentum fraction (x ≈ 0.013 instead of 0.007 for a Z at y = 0), and there are fewer of them |
 | Ratio 13 TeV / 7 TeV, 66 < M < 116 GeV | 1.75 | 2.00 | Most of the missing higher-order correction cancels in the ratio, so what is left measures the toy PDFs: between x ≈ 0.013 and 0.007 the real parton densities rise faster than the toy's x^−0.3 |

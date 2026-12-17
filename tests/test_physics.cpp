@@ -230,11 +230,12 @@ static void testCrossSections() {
     Random rng(11);
     Event ev;
 
-    // Drell-Yan, 60 < M < 120 GeV, in ln M^2 and y (the generator uses a Breit-Wigner variable):
+    // Drell-Yan, mMin < M < mMax, in ln M^2 (nMass intervals) and y (the generator draws M^2
+    // from a Breit-Wigner and a 1/M^4 shape):
     //   sigma = int dM^2/s dy sum_q [f_q(x1) f_qbar(x2) + f_qbar(x1) f_q(x2)] sigmahat_q(M^2),
     // and the same with sigmahat_q replaced by sigmahat_F - sigmahat_B, the parts with the mu-
     // on the quark's side (cos theta > 0) and on the other: the numerator of A_FB.
-    const auto dyGrid = [&](auto partonic) {
+    const auto dyGrid = [&](double mMin, double mMax, int nMass, auto partonic) {
         return GEV2_TO_PB * simpson([&](double lnM2) {
             const double m2 = std::exp(lnM2), tau = m2 / s, yMax = -0.5 * std::log(tau);
             double sigmaHat[4];
@@ -247,15 +248,16 @@ static void testCrossSections() {
                 return sum;
             };
             return m2 / s * simpson(dSigmaDy, -yMax, yMax, 60); // dM^2 = M^2 d(ln M^2)
-        }, std::log(60.0 * 60.0), std::log(120.0 * 120.0), 200);
+        }, std::log(mMin * mMin), std::log(mMax * mMax), nMass);
     };
     // d(sigma)/d(cos theta) is quadratic in cos theta: Simpson's rule with two intervals is exact.
     const auto overCos = [](int q, double m2, double lo, double hi) {
         return simpson([&](double c) { return DrellYan::dSigmaDCosTheta(q, m2, c); }, lo, hi, 2);
     };
-    const double dyTotal = dyGrid([&](int q, double m2) { return overCos(q, m2, -1, 1); });
+    const auto allAngles = [&](int q, double m2) { return overCos(q, m2, -1, 1); };
+    const double dyTotal = dyGrid(60, 120, 200, allAngles);
     const double dyForwardMinusBackward =
-        dyGrid([&](int q, double m2) { return overCos(q, m2, 0, 1) - overCos(q, m2, -1, 0); });
+        dyGrid(60, 120, 200, [&](int q, double m2) { return overCos(q, m2, 0, 1) - overCos(q, m2, -1, 0); });
     DrellYan dy(pdf, DrellYanConfig{sqrtS, 60, 120, 2.0});
     struct Sums { double w = 0, w2 = 0; void add(double v) { w += v; w2 += v * v; } };
     Sums dyAll, dyForward, dyBackward; // forward: the mu- on the quark's side, cos(theta*) > 0
@@ -273,6 +275,15 @@ static void testCrossSections() {
               << dyForwardMinusBackward / dyTotal << ")\n";
     check(std::abs(afb - dyForwardMinusBackward / dyTotal) < 5 * afbError,
           "Drell-Yan: A_FB of the generated events = (sigma_F - sigma_B) / sigma from direct integration");
+    // A window reaching far below the Z, where the photon continuum holds 40 % of the cross
+    // section. A Breit-Wigner alone is flat in M^2 there, much flatter than the 1/M^4 fall,
+    // and leaves those masses to rare points of huge weight (an 8 % error here, against 0.6 %
+    // with the continuum shape), so the error must also be below 1 %. The mass grid is finer,
+    // to resolve the peak in the wider range.
+    DrellYan dyWide(pdf, DrellYanConfig{sqrtS, 20, 200, 2.0});
+    Sums dyWideAll;
+    for (long i = 0; i < n; ++i) dyWideAll.add(dyWide.generate(rng, ev));
+    checkAgainstGrid("Drell-Yan, 20 < M < 200 GeV", dyWideAll.w, dyWideAll.w2, n, dyGrid(20, 200, 1000, allAngles), 0.01);
 
     // Dijets, one subprocess at a time (each event records its own), in ln pT (the
     // generator uses 1/pT^2); the PDFs vanish for x >= 1, which enforces energy conservation:

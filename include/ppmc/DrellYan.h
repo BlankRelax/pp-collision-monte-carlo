@@ -33,7 +33,8 @@ public:
 private:
     const ToyPDF& pdf_;
     DrellYanConfig cfg_;
-    double rhoMin_, rhoMax_; // range of the Breit-Wigner sampling variable for the mass window
+    double rhoMin_, rhoMax_;       // range of the Breit-Wigner sampling variable for the mass window
+    double invM2Min_, invM2Max_;   // the same for the continuum's sampling variable 1/M^2
 };
 
 } // namespace ppmc

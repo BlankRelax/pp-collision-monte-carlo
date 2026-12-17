@@ -9,6 +9,12 @@ namespace ppmc {
 
 namespace {
 
+// Share of the events whose dimuon mass is drawn from the Breit-Wigner of the Z peak; the
+// others follow the 1/M^4 fall of the photon continuum (see generate). In the default
+// 60-120 GeV window 0.8 adds 10 % to the statistical error of the total cross section
+// and divides that of the mass plot below 80 GeV by up to four.
+constexpr double PEAK_SHARE = 0.8;
+
 struct Charges {
     double q;  // electric charge in units of e
     double t3; // third component of weak isospin of the left-handed field
@@ -69,11 +75,14 @@ double dSigmaFrom(const Amplitudes& a, double cosTheta) {
 } // namespace
 
 DrellYan::DrellYan(const ToyPDF& pdf, DrellYanConfig cfg) : pdf_(pdf), cfg_(cfg) {
-    // The ends of the Breit-Wigner variable rho (see generate) follow from the mass
-    // window alone, so they are worked out here once rather than for every event.
+    // The ends of the two mass sampling variables, rho and 1/M^2 (see generate), follow
+    // from the mass window alone, so they are worked out here once rather than for every
+    // event. 1/M^2 runs downwards: invM2Min_ belongs to massMin and is the larger.
     const double mg = MZ * GAMMA_Z;
     rhoMin_ = std::atan((cfg_.massMin * cfg_.massMin - MZ * MZ) / mg);
     rhoMax_ = std::atan((cfg_.massMax * cfg_.massMax - MZ * MZ) / mg);
+    invM2Min_ = 1 / (cfg_.massMin * cfg_.massMin);
+    invM2Max_ = 1 / (cfg_.massMax * cfg_.massMax);
 }
 
 double DrellYan::dSigmaDCosTheta(int quarkId, double shat, double cosTheta) {
@@ -84,13 +93,23 @@ double DrellYan::generate(Random& rng, Event& ev) {
     ev.clear();
     const double s = cfg_.sqrtS * cfg_.sqrtS;
 
-    // 1) Dimuon mass^2. Sample through a Breit-Wigner mapping so most points land
-    //    near the Z peak, where the cross section is largest:
-    //       M^2 = MZ^2 + MZ*GZ*tan(rho),  rho uniform.
+    // 1) Dimuon mass^2, drawn from one of two shapes ("multi-channel" sampling):
+    //    - the Z peak, for a share PEAK_SHARE of the events: a Breit-Wigner mapping
+    //         M^2 = MZ^2 + MZ*GZ*tan(rho),  rho uniform,
+    //      puts most points near MZ, where the cross section is largest;
+    //    - the photon continuum, for the rest: 1/M^2 uniform, i.e. density 1/M^4. Photon
+    //      exchange times the parton flux falls about like that (M^4 dsigma/dM^2 depends
+    //      on M^2 only through M^2/s), whereas the Breit-Wigner is flat in M^2 far from
+    //      the peak and alone would leave the low masses to rare points of huge weight.
+    //    Either way the point is weighted by 1 / (density of the whole mixture at M^2), not
+    //    by the density of the shape that happened to draw it.
     const double mg = MZ * GAMMA_Z;
-    const double rho = rng.uniform(rhoMin_, rhoMax_);
-    const double m2 = MZ * MZ + mg * std::tan(rho);
-    const double jacM2 = (rhoMax_ - rhoMin_) * ((m2 - MZ * MZ) * (m2 - MZ * MZ) + mg * mg) / mg;
+    const double m2 = rng.uniform() < PEAK_SHARE ? MZ * MZ + mg * std::tan(rng.uniform(rhoMin_, rhoMax_))
+                                                 : 1 / rng.uniform(invM2Min_, invM2Max_);
+    const double d = m2 - MZ * MZ;
+    const double densityPeak = mg / ((rhoMax_ - rhoMin_) * (d * d + mg * mg));
+    const double densityContinuum = 1 / ((invM2Min_ - invM2Max_) * m2 * m2);
+    const double jacM2 = 1 / (PEAK_SHARE * densityPeak + (1 - PEAK_SHARE) * densityContinuum);
 
     // 2) Rapidity of the dimuon system, uniform over the kinematically allowed range.
     //    tau = x1 x2 = M^2/s and y = 1/2 ln(x1/x2), so dx1 dx2 = dtau dy.
