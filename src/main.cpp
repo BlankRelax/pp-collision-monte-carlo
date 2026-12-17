@@ -419,8 +419,10 @@ int main(int argc, char** argv) {
                   << std::setprecision(1) << 100 * 0.5 * asymmetryError(fiducial, fiducial2, rejected, rejected2) << " %\n";
         std::cout << " Forward-backward asym.  : A_FB = " << std::setprecision(3) << (forward - backward) / (forward + backward)
                   << " +- " << std::setprecision(2) << asymmetryError(forward, forward2, backward, backward2) << "\n";
-        std::cout << " Expected events in 140 fb^-1 (LHC Run 2): " << std::setprecision(3)
-                  << std::scientific << fid * 140e3 << std::defaultfloat << "\n";
+        // Events = cross section x integrated luminosity (140 fb^-1 = 140,000 pb^-1): every pair
+        // produced, and the part of them a detector would see.
+        std::cout << " Expected in 140 fb^-1 (LHC Run 2): " << std::setprecision(3) << std::scientific
+                  << sigma * 140e3 << " muon pairs, " << fid * 140e3 << " of them seen" << std::defaultfloat << "\n";
     } else if (!channelXsec.empty()) {
         std::cout << " Share of the cross section by subprocess:\n";
         std::vector<std::pair<double, std::string>> sorted;

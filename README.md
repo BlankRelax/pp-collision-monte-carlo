@@ -372,7 +372,7 @@ A default run prints something like this (abridged):
  Seen by a detector      : 430 +- 1.5 pb   (both muons pT > 25 GeV, |eta| < 2.5)
  Detector acceptance     : 40.3 +- 0.1 %
  Forward-backward asym.  : A_FB = 0.0709 +- 0.0026
- Expected events in 140 fb^-1 (LHC Run 2): 6.020e+07
+ Expected in 140 fb^-1 (LHC Run 2): 1.493e+08 muon pairs, 6.020e+07 of them seen
 ```
 
 How to read the event record:
@@ -386,7 +386,9 @@ How to read the event record:
 
 Each cross section, the acceptance and A_FB carry their statistical uncertainty (one
 standard error), so a change between two seeds, energies or mass windows can be judged
-against it: A_FB moving by 0.002 means nothing here, by 0.02 something.
+against it: A_FB moving by 0.002 means nothing here, by 0.02 something. The last line turns
+the two cross sections into numbers of events, σ × ∫L dt (section 2), for the 140 fb⁻¹ of
+LHC Run 2: every muon pair produced in the mass window, and the part a detector would see.
 
 After the summary, text-mode histograms are drawn in the terminal and saved as CSV files
 in `output/`: `dy_mass`, `dy_rapidity`, `dy_ptZ`, `dy_muon_pt`, `dy_muon_eta`, `dy_costheta`
