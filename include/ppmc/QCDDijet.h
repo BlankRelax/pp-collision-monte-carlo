@@ -59,6 +59,7 @@ private:
     };
     const ToyPDF& pdf_;
     DijetConfig cfg_;
+    double ySample_; // rapidities are drawn from [-ySample_, ySample_]: yMax or the kinematic limit
     std::vector<Channel> channels_;
 };
 

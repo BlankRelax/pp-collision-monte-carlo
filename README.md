@@ -5,7 +5,7 @@ the Large Hadron Collider (LHC). It predicts **how often** a given kind of colli
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
 simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,000
-lines of code, excluding comments and blank lines (1,500 with them, plus 480 lines of
+lines of code, excluding comments and blank lines (1,510 with them, plus 510 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
@@ -301,7 +301,12 @@ x_1 = \tfrac{p_T}{\sqrt s}\left(e^{y_3} + e^{y_4}\right), \qquad
 x_2 = \tfrac{p_T}{\sqrt s}\left(e^{-y_3} + e^{-y_4}\right)
 $$
 
-If either `x` exceeds 1, the protons don't have enough energy and the weight is 0.
+If either `x` exceeds 1, the protons don't have enough energy and the weight is 0. For the
+same reason no parton comes out with more energy, `pT cosh y`, than one beam brings in,
+`√s/2`, so above `--ptmin` no parton gets beyond |y| = acosh(√s / (2 pT_min)). When that is
+less than `--ymax` (at 13 TeV for a `--ptmin` above 144 GeV; at the Tevatron's 1960 GeV it
+is 3.67), the rapidities are drawn only up to there, and fewer points are wasted on a
+weight of 0.
 
 **The weight** is
 
@@ -492,6 +497,7 @@ known independently of it:
 | Asymmetry | Above the Z peak the μ⁻ prefers the quark direction, and the whole angular distribution dσ̂/d cos θ for uū and dd̄ → μ⁺μ⁻ matches the PDG's γ + Z + interference formula, which is written with vector and axial couplings instead of helicity amplitudes (*Review of Particle Physics* 2026, Electroweak Model review, eqs. 10.47–10.49, at tree level), to 10⁻¹² at seven masses from 40 to 200 GeV. This pins the size of the asymmetry and its swing through the Z peak, which the peak and QED checks cannot see |
 | Conservation | Four-momentum is conserved in every generated event; seen from the muon pair's rest frame, the record's μ⁻ makes the generated angle θ* with the incoming quark; a reused event record is fully reset |
 | Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan from 60 to 120 GeV, and from 20 to 200 GeV, where the masses below 60 GeV, mostly photon exchange, make 40 % of the rate and the error must also be below 1 %, which a Breit–Wigner alone does not manage; dijets gg → gg, qg → qg and qq → qq), and so does the forward-backward asymmetry of the generated Drell–Yan events. This checks every Jacobian and phase-space factor, the identical-parton factors of ½ in gg → gg and qq → qq, and the sign of cos θ* when the quark comes from beam 2, which A_FB depends on but the cross section does not |
+| Dijet rapidity range | At 1960 GeV no parton above 50 GeV gets beyond \|y\| = 3.67, inside the cut \|y\| < 4.5, so the rapidities are drawn only up to there: the gg → gg cross section still matches the grid over all of \|y\| < 4.5, partons still come out beyond \|y\| = 3.6, and two thirds of the points land inside the phase space (47 % when the whole cut range was drawn) |
 | Running α_s | α_s(M_Z) = 0.118 and decreases with energy |
 | Matrix elements | All eight 2 → 2 formulas give the exact fractions worked out by hand from Ellis–Stirling–Webber Table 7.1 at two (ŝ, t̂, û) points (e.g. gg → gg = 243/8 at 90°), so a wrong coefficient, colour factor or sign anywhere fails |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |

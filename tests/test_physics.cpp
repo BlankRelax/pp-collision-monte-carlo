@@ -286,37 +286,40 @@ static void testCrossSections() {
     checkAgainstGrid("Drell-Yan, 20 < M < 200 GeV", dyWideAll.w, dyWideAll.w2, n, dyGrid(20, 200, 1000, allAngles), 0.01);
 
     // Dijets, one subprocess at a time (each event records its own), in ln pT (the
-    // generator uses 1/pT^2); the PDFs vanish for x >= 1, which enforces energy conservation:
+    // generator uses 1/pT^2) and over the whole |y| < yMax (the generator may draw from less);
+    // the PDFs vanish for x >= 1, which enforces energy conservation:
     //   sigma = int dpT^2 dy3 dy4 sum_ij x1 f_i(x1) x2 f_j(x2) pi alpha_s^2 / shat^2 |M_ij|^2,
     // with a factor 1/2 whenever the two outgoing partons are identical.
     const DijetConfig jc;
     using ME = QCDDijet::MatrixElements;
-    const auto dijetGrid = [&](auto partonSum) {
+    const auto dijetGrid = [&](const DijetConfig& cfg, auto partonSum) {
         return GEV2_TO_PB * simpson([&](double lnPT) {
             const double pT = std::exp(lnPT), pT2 = pT * pT, as = QCDDijet::alphaS(pT);
             const auto dSigma = [&](double y3, double y4) {
-                const double x1 = pT / sqrtS * (std::exp(y3) + std::exp(y4));
-                const double x2 = pT / sqrtS * (std::exp(-y3) + std::exp(-y4));
-                const double sh = x1 * x2 * s, th = -pT2 * (1 + std::exp(y4 - y3)), uh = -pT2 * (1 + std::exp(y3 - y4));
+                const double x1 = pT / cfg.sqrtS * (std::exp(y3) + std::exp(y4));
+                const double x2 = pT / cfg.sqrtS * (std::exp(-y3) + std::exp(-y4));
+                const double sh = x1 * x2 * cfg.sqrtS * cfg.sqrtS;
+                const double th = -pT2 * (1 + std::exp(y4 - y3)), uh = -pT2 * (1 + std::exp(y3 - y4));
                 return PI * as * as / (sh * sh) * partonSum(x1, x2, sh, th, uh);
             };
-            const auto overY4 = [&](double y3) { return simpson([&](double y4) { return dSigma(y3, y4); }, -jc.yMax, jc.yMax, 60); };
-            return 2 * pT2 * simpson(overY4, -jc.yMax, jc.yMax, 60); // dpT^2 = 2 pT^2 d(ln pT)
-        }, std::log(jc.pTMin), std::log(jc.sqrtS / 2), 60);
+            const auto overY4 = [&](double y3) { return simpson([&](double y4) { return dSigma(y3, y4); }, -cfg.yMax, cfg.yMax, 60); };
+            return 2 * pT2 * simpson(overY4, -cfg.yMax, cfg.yMax, 60); // dpT^2 = 2 pT^2 d(ln pT)
+        }, std::log(cfg.pTMin), std::log(cfg.sqrtS / 2), 60);
     };
     const int quarks[] = {-3, -2, -1, 1, 2, 3};
-    const double ggGrid = dijetGrid([&](double x1, double x2, double sh, double th, double uh) {
+    const auto ggSum = [&](double x1, double x2, double sh, double th, double uh) {
         return pdf.xf(pdg::gluon, x1) * pdf.xf(pdg::gluon, x2) * 0.5 * ME::ggToGG(sh, th, uh);
-    });
+    };
+    const double ggGrid = dijetGrid(jc, ggSum);
     // The quark can come from either beam; from beam 2 the roles of t and u are swapped.
-    const double qgGrid = dijetGrid([&](double x1, double x2, double sh, double th, double uh) {
+    const double qgGrid = dijetGrid(jc, [&](double x1, double x2, double sh, double th, double uh) {
         double sum = 0;
         for (int q : quarks)
             sum += pdf.xf(q, x1) * pdf.xf(pdg::gluon, x2) * ME::qgToQG(sh, th, uh) +
                    pdf.xf(pdg::gluon, x1) * pdf.xf(q, x2) * ME::qgToQG(sh, uh, th);
         return sum;
     });
-    const double qqGrid = dijetGrid([&](double x1, double x2, double sh, double th, double uh) {
+    const double qqGrid = dijetGrid(jc, [&](double x1, double x2, double sh, double th, double uh) {
         double sum = 0;
         for (int q : quarks) sum += pdf.xf(q, x1) * pdf.xf(q, x2) * 0.5 * ME::qqSame(sh, th, uh);
         return sum;
@@ -356,6 +359,31 @@ static void testCrossSections() {
               beam == 0 ? "qg -> qg: a quark from beam 1 comes out forward of the gluon (t-channel pole)"
                         : "qg -> qg: a quark from beam 2 comes out backward of the gluon (t <-> u swap)");
     }
+
+    // At 1960 GeV (the Tevatron's energy) no parton above 50 GeV gets beyond |y| =
+    // acosh(1960 / 100) = 3.67, short of the cut |y| < 4.5, so the generator draws rapidities
+    // only up to there. Drawing from all of |y| < 4.5 put only 47 % of the points inside the
+    // phase space, against 71 %. The grid integrates over all of |y| < 4.5, which checks the
+    // Jacobian of the narrower range; a range cut short of 3.67 would lose too little cross
+    // section to see (2 % for ln instead of acosh), but no parton would reach the limit.
+    const DijetConfig tevatron{1960, 50, 4.5, 5};
+    QCDDijet jetsTevatron(pdf, tevatron);
+    Sums ggTevatron;
+    long inside = 0;
+    double yFurthest = 0; // the largest |y| of a parton in an event inside the phase space
+    for (long i = 0; i < nJets; ++i) {
+        const double w = jetsTevatron.generate(rng, ev);
+        if (w > 0) {
+            ++inside;
+            yFurthest = std::max({yFurthest, std::abs(ev.particles[2].p.rapidity()), std::abs(ev.particles[3].p.rapidity())});
+        }
+        if (ev.channel == "gg -> gg") ggTevatron.add(w);
+    }
+    checkAgainstGrid("Dijets at 1960 GeV, gg -> gg", ggTevatron.w, ggTevatron.w2, nJets, dijetGrid(tevatron, ggSum));
+    std::cout << "    (dijets at 1960 GeV: " << 100.0 * inside / nJets << " % of the points inside the phase space, partons out to |y| = "
+              << yFurthest << ")\n";
+    check(3 * inside > 2 * nJets && yFurthest > 3.6,
+          "Dijets at 1960 GeV: rapidities are drawn up to the kinematic limit |y| = 3.67, not to the cut at 4.5");
 }
 
 static void testQCD() {

@@ -77,8 +77,10 @@ add_test(NAME cli_dijet_ignores_mass_window COMMAND ppmc --process dijet --mmin 
 set_tests_properties(cli_dijet_ignores_mass_window PROPERTIES PASS_REGULAR_EXPRESSION "Histograms written")
 
 # Just above the dijet threshold no event lands inside the phase space; the summary must
-# say so instead of printing the weight efficiency 0/0 as nan.
-add_test(NAME cli_no_event_in_phase_space COMMAND ppmc --process dijet --sqrts 100 --ptmin 49.99 --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+# say so instead of printing the weight efficiency 0/0 as nan. The rapidities are drawn only
+# as far as a parton above --ptmin can go, so the threshold must be close: with --ptmin
+# 49.99 0.5 % of the points land inside, with 49.9999999 none of 100,000.
+add_test(NAME cli_no_event_in_phase_space COMMAND ppmc --process dijet --sqrts 100 --ptmin 49.9999999 --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_no_event_in_phase_space PROPERTIES
   PASS_REGULAR_EXPRESSION "Weight efficiency <w>/max: none, no event fell inside the phase space")
 
