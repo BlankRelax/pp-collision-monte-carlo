@@ -15,6 +15,12 @@ from pathlib import Path
 # Histograms that span orders of magnitude read better on a log axis.
 LOG_Y = {"dy_mass", "dy_muon_pt", "dijet_pt", "dijet_mass", "dijet_chi"}
 
+# Histograms of a ratio rather than a cross section. Zero is a value like any other for
+# them, so their outline must not drop to it at the two ends of the range as a cross
+# section's does: for A_FB(M) that draws the asymmetry falling to 0 at both edges of the
+# mass window.
+RATIO = {"dy_afb_mass"}
+
 # The column header Histogram::writeCSV puts after its three '#' lines.
 COLUMNS = ["x_low", "x_high", "value", "error"]
 
@@ -62,14 +68,15 @@ def plot(plt, path, histogram, out_dir):
     meta, lo, hi, val, err = histogram
     centers = [(a + b) / 2 for a, b in zip(lo, hi)]
     fig, ax = plt.subplots(figsize=(6.4, 4.2))
-    ax.stairs(val, lo + [hi[-1]], color="#1f5fa8", linewidth=1.6)
+    baseline = None if path.stem in RATIO else 0  # None: no closing lines at the ends
+    ax.stairs(val, lo + [hi[-1]], baseline=baseline, color="#1f5fa8", linewidth=1.6)
     ax.errorbar(centers, val, yerr=err, fmt="none", ecolor="#1f5fa8", alpha=0.6, linewidth=1)
     ax.set_title(meta.get("title", path.stem))
     ax.set_xlabel(meta.get("x", "x"))
     ax.set_ylabel(meta.get("y", "value"))
     if path.stem in LOG_Y and any(v > 0 for v in val):
         ax.set_yscale("log")
-    if any(v < 0 for v in val):  # a signed quantity such as an asymmetry: mark zero
+    if path.stem in RATIO or any(v < 0 for v in val):  # a signed quantity: mark zero, keep it in view
         ax.axhline(0, color="black", linewidth=0.8)
     ax.grid(alpha=0.25)
     fig.tight_layout()
