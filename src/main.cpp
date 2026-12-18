@@ -160,6 +160,12 @@ bool parseArgsOrThrow(int argc, char** argv, Options& o) {
         std::cerr << "need 0 < --mmin < --mmax < --sqrts\n";
         return false;
     }
+    // The muons are treated as massless, but a real pair of them weighs at least twice the
+    // muon mass: a window below that would hold only events that cannot happen.
+    if (o.process == "dy" && o.massMin < 2 * MUON_MASS) {
+        std::cerr << "--mmin must be at least " << 2 * MUON_MASS << " GeV, twice the muon mass: no lighter pair of muons exists\n";
+        return false;
+    }
     if (o.process == "dy" && o.kT < 0) { std::cerr << "--kt must not be negative (0 turns the kick off)\n"; return false; }
     if (o.process == "dijet") {
         // Below a few GeV the one-loop alpha_s(pT) is not a small coupling (it diverges at

@@ -55,6 +55,18 @@ static void testLorentz() {
     check(close(r.rapidity(), p.rapidity() + 0.7, 1e-12), "a z boost shifts rapidity by a constant");
     const Vec4 back = r.boosted(0, 0, -std::tanh(0.7));
     check(close(back, p, 1e-9), "boosting forward then back returns the original vector");
+
+    // The observables of the plots and of the detector cut, on a momentum worked out by hand:
+    // (3, 4, 12) has pT = 5 and |p| = 13, so it leaves at tan(theta/2) = pT / (|p| + pz) = 1/5
+    // from the beam, eta = ln 5. Massless (E = 13) its rapidity is eta too; with E = 15 (mass
+    // sqrt(56)) it is 1/2 ln(27/3) = ln 3, while eta, a purely geometric angle, stays ln 5.
+    const Vec4 massless(13, 3, 4, 12), massive(15, 3, 4, 12);
+    check(close(massless.pT(), 5, 1e-12) && close(massless.eta(), std::log(5.0), 1e-12) &&
+              close(massless.rapidity(), std::log(5.0), 1e-12) && massless.m() == 0,
+          "pT, eta, rapidity and mass of a massless vector match a hand calculation");
+    check(close(massive.pT(), 5, 1e-12) && close(massive.eta(), std::log(5.0), 1e-12) &&
+              close(massive.rapidity(), std::log(3.0), 1e-12) && close(massive.m(), std::sqrt(56.0), 1e-12),
+          "with a mass, eta keeps the angle while the rapidity and mass follow the energy");
 }
 
 static void testPDF() {
@@ -206,6 +218,41 @@ static void testEvents() {
         else fresh &= reused.particles.empty() && reused.weight == 0 && reused.channel.empty();
     }
     check(fresh, "a reused Event is fully reset by generate()");
+
+    // The checks above turn off the toy sideways kick (kx, ky) that the default run gives the
+    // muon pair: two independent Gaussians of width kT (--kt, 2 GeV). The kick must move the
+    // pair without changing what was generated, so in every event the record's muons still
+    // make the generated mass (the event's scale) and rapidity 1/2 ln(x1/x2), and over the
+    // events the pair's px and py average 0, each with variance kT^2, and are uncorrelated.
+    // The kick does not enter the weight, so plain averages over the events will do; their
+    // standard errors are kT / sqrt(n), kT^2 sqrt(2/n) and kT^2 / sqrt(n).
+    const double kT = 2;
+    DrellYan dyKick(pdf, DrellYanConfig{13000, 60, 120, kT});
+    const int nKick = 20000;
+    bool kickKeepsPair = true;
+    double sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    for (int i = 0; i < nKick; ++i) {
+        Event ev;
+        if (!(dyKick.generate(rng, ev) > 0)) {
+            kickKeepsPair = false;
+            continue;
+        }
+        const Vec4 pair = ev.particles[2].p + ev.particles[3].p;
+        kickKeepsPair &= close(pair.m(), ev.scale, 1e-9) && std::abs(pair.rapidity() - 0.5 * std::log(ev.x1 / ev.x2)) < 1e-9;
+        sx += pair.px;
+        sy += pair.py;
+        sxx += pair.px * pair.px;
+        syy += pair.py * pair.py;
+        sxy += pair.px * pair.py;
+    }
+    const double nk = nKick, kT2 = kT * kT;
+    std::cout << "    (kick: <px> = " << sx / nk << ", <py> = " << sy / nk << " GeV; <px^2> = " << sxx / nk
+              << ", <py^2> = " << syy / nk << ", <px py> = " << sxy / nk << " GeV^2; kT^2 = " << kT2 << " GeV^2)\n";
+    check(kickKeepsPair, "Drell-Yan with the default kT kick: the muon pair keeps the generated mass and rapidity");
+    check(std::abs(sx / nk) < 5 * kT / std::sqrt(nk) && std::abs(sy / nk) < 5 * kT / std::sqrt(nk) &&
+              std::abs(sxx / nk - kT2) < 5 * kT2 * std::sqrt(2 / nk) && std::abs(syy / nk - kT2) < 5 * kT2 * std::sqrt(2 / nk) &&
+              std::abs(sxy / nk) < 5 * kT2 / std::sqrt(nk),
+          "Drell-Yan: the kick is two independent Gaussians of width kT in px and py");
 }
 
 // Compares a Monte Carlo cross section (the mean of n weights, from their sum and sum of
@@ -484,7 +531,7 @@ static void testRandom() {
 
     Random r(2024);
     const int n = 200000;
-    double lo = 1, hi = 0, sum = 0, sum2 = 0;
+    double lo = 1, hi = 0, sum = 0, sum2 = 0, sumPairs = 0, previous = 0;
     for (int i = 0; i < n; ++i) {
         const double u = r.uniform();
         lo = std::min(lo, u);
@@ -492,11 +539,17 @@ static void testRandom() {
         const double g = r.gauss(0, 1);
         sum += g;
         sum2 += g * g;
+        if (i % 2) sumPairs += previous * g; // the two Gaussians of one Box-Muller pair
+        previous = g;
     }
     check(lo >= 0 && hi < 1, "uniform() stays in [0, 1)");
     // Standard errors of the sample mean and variance are 1/sqrt(n) and sqrt(2/n).
     check(std::abs(sum / n) < 5 / std::sqrt(n) && std::abs(sum2 / n - 1) < 5 * std::sqrt(2.0 / n),
           "gauss(0, 1) has mean 0 and variance 1");
+    // The two Gaussians of a pair must be independent too (the Drell-Yan kick draws kx and ky
+    // from one pair); a spare equal to the first value has the right mean and variance, but
+    // <g1 g2> = 1. Its standard error is 1/sqrt(n/2).
+    check(std::abs(sumPairs / (n / 2)) < 5 / std::sqrt(n / 2.0), "the two Gaussians of a pair are uncorrelated");
 }
 
 static void testHistogram() {
@@ -516,6 +569,21 @@ static void testHistogram() {
         threw = true;
     }
     check(threw, "a histogram with no bins is rejected");
+
+    // What the CSV files report: each bin's weights summed and divided by the number of events
+    // N and the bin width, a differential cross section such as dsigma/dM, with the error
+    // sqrt(sum of w^2) treated the same way. Weights 2 and 4 in the first bin (0.5 wide) and 3
+    // in the last, out of N = 4 events: 6 / 4 / 0.5 = 3 +- sqrt(20) / 4 / 0.5 and 3 / 4 / 0.5
+    // = 1.5 +- 1.5, the bins in between 0 +- 0, and the in-range cross section (6 + 3) / 4.
+    Histogram density("density", "x", 4, 0, 2);
+    density.fill(0.1, 2);
+    density.fill(0.2, 4);
+    density.fill(1.7, 3);
+    density.scale(1.0 / 4);
+    check(close(density.value(0), 3, 1e-12) && close(density.error(0), std::sqrt(20.0) / 2, 1e-12) &&
+              density.value(1) == 0 && density.error(1) == 0 && close(density.value(3), 1.5, 1e-12) &&
+              close(density.error(3), 1.5, 1e-12) && close(density.integral(), 2.25, 1e-12),
+          "a bin shows sum(w) / (N width) +- sqrt(sum(w^2)) / (N width), as the CSV files promise");
 
     // The bin-by-bin asymmetry of two histograms and its error, against a hand calculation:
     // F = 3 + 1 = 4 (sum of squares 10) and B = 2 (sum of squares 4) give A = 1/3 and

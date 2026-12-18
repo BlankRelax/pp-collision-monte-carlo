@@ -16,6 +16,11 @@ constexpr double GAMMA_Z = 2.4955;      // Z boson total width, GeV (PDG 2026: 2
 constexpr double SIN2_THETA_W = 0.2312; // weak mixing angle, sin^2(theta_W)
 constexpr double ALPHA_EM = 1.0 / 128.0; // QED coupling evaluated near the Z mass
 
+// Muon mass, GeV (PDG: 105.6583755 +- 0.0000023 MeV). The program treats the muons as
+// massless, which is a fine approximation well above it, but no pair of muons is lighter
+// than twice this.
+constexpr double MUON_MASS = 0.1056583755;
+
 // Strong coupling at the Z mass, run to other scales at one loop.
 constexpr double ALPHA_S_MZ = 0.118;
 

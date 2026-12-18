@@ -51,6 +51,13 @@ set_tests_properties(cli_ptmin_too_low PROPERTIES
   PASS_REGULAR_EXPRESSION "--ptmin must be at least"
   FAIL_REGULAR_EXPRESSION "Results")
 
+# A pair of muons weighs at least twice the muon mass, 0.2113 GeV: a mass window below that
+# holds only events that cannot happen and must be refused, not given a cross section.
+add_test(NAME cli_mmin_below_muon_pair COMMAND ppmc --mmin 0.1 --mmax 0.2)
+set_tests_properties(cli_mmin_below_muon_pair PROPERTIES
+  PASS_REGULAR_EXPRESSION "--mmin must be at least 0.211317 GeV"
+  FAIL_REGULAR_EXPRESSION "Results")
+
 # Command-line validation: a negative --show and an option without its value are errors
 # reported through the normal path, --events accepts exponent form, --check-pdf runs
 # without the run options, and an option of the other process draws a warning.
