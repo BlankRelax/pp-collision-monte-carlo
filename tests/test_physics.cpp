@@ -55,6 +55,18 @@ static void testLorentz() {
     check(close(r.rapidity(), p.rapidity() + 0.7, 1e-12), "a z boost shifts rapidity by a constant");
     const Vec4 back = r.boosted(0, 0, -std::tanh(0.7));
     check(close(back, p, 1e-9), "boosting forward then back returns the original vector");
+
+    // The observables of the plots and of the detector cut, on a momentum worked out by hand:
+    // (3, 4, 12) has pT = 5 and |p| = 13, so it leaves at tan(theta/2) = pT / (|p| + pz) = 1/5
+    // from the beam, eta = ln 5. Massless (E = 13) its rapidity is eta too; with E = 15 (mass
+    // sqrt(56)) it is 1/2 ln(27/3) = ln 3, while eta, a purely geometric angle, stays ln 5.
+    const Vec4 massless(13, 3, 4, 12), massive(15, 3, 4, 12);
+    check(close(massless.pT(), 5, 1e-12) && close(massless.eta(), std::log(5.0), 1e-12) &&
+              close(massless.rapidity(), std::log(5.0), 1e-12) && massless.m() == 0,
+          "pT, eta, rapidity and mass of a massless vector match a hand calculation");
+    check(close(massive.pT(), 5, 1e-12) && close(massive.eta(), std::log(5.0), 1e-12) &&
+              close(massive.rapidity(), std::log(3.0), 1e-12) && close(massive.m(), std::sqrt(56.0), 1e-12),
+          "with a mass, eta keeps the angle while the rapidity and mass follow the energy");
 }
 
 static void testPDF() {
@@ -516,6 +528,21 @@ static void testHistogram() {
         threw = true;
     }
     check(threw, "a histogram with no bins is rejected");
+
+    // What the CSV files report: each bin's weights summed and divided by the number of events
+    // N and the bin width, a differential cross section such as dsigma/dM, with the error
+    // sqrt(sum of w^2) treated the same way. Weights 2 and 4 in the first bin (0.5 wide) and 3
+    // in the last, out of N = 4 events: 6 / 4 / 0.5 = 3 +- sqrt(20) / 4 / 0.5 and 3 / 4 / 0.5
+    // = 1.5 +- 1.5, the bins in between 0 +- 0, and the in-range cross section (6 + 3) / 4.
+    Histogram density("density", "x", 4, 0, 2);
+    density.fill(0.1, 2);
+    density.fill(0.2, 4);
+    density.fill(1.7, 3);
+    density.scale(1.0 / 4);
+    check(close(density.value(0), 3, 1e-12) && close(density.error(0), std::sqrt(20.0) / 2, 1e-12) &&
+              density.value(1) == 0 && density.error(1) == 0 && close(density.value(3), 1.5, 1e-12) &&
+              close(density.error(3), 1.5, 1e-12) && close(density.integral(), 2.25, 1e-12),
+          "a bin shows sum(w) / (N width) +- sqrt(sum(w^2)) / (N width), as the CSV files promise");
 
     // The bin-by-bin asymmetry of two histograms and its error, against a hand calculation:
     // F = 3 + 1 = 4 (sum of squares 10) and B = 2 (sum of squares 4) give A = 1/3 and
