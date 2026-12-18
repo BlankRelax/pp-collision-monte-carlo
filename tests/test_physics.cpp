@@ -218,6 +218,41 @@ static void testEvents() {
         else fresh &= reused.particles.empty() && reused.weight == 0 && reused.channel.empty();
     }
     check(fresh, "a reused Event is fully reset by generate()");
+
+    // The checks above turn off the toy sideways kick (kx, ky) that the default run gives the
+    // muon pair: two independent Gaussians of width kT (--kt, 2 GeV). The kick must move the
+    // pair without changing what was generated, so in every event the record's muons still
+    // make the generated mass (the event's scale) and rapidity 1/2 ln(x1/x2), and over the
+    // events the pair's px and py average 0, each with variance kT^2, and are uncorrelated.
+    // The kick does not enter the weight, so plain averages over the events will do; their
+    // standard errors are kT / sqrt(n), kT^2 sqrt(2/n) and kT^2 / sqrt(n).
+    const double kT = 2;
+    DrellYan dyKick(pdf, DrellYanConfig{13000, 60, 120, kT});
+    const int nKick = 20000;
+    bool kickKeepsPair = true;
+    double sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+    for (int i = 0; i < nKick; ++i) {
+        Event ev;
+        if (!(dyKick.generate(rng, ev) > 0)) {
+            kickKeepsPair = false;
+            continue;
+        }
+        const Vec4 pair = ev.particles[2].p + ev.particles[3].p;
+        kickKeepsPair &= close(pair.m(), ev.scale, 1e-9) && std::abs(pair.rapidity() - 0.5 * std::log(ev.x1 / ev.x2)) < 1e-9;
+        sx += pair.px;
+        sy += pair.py;
+        sxx += pair.px * pair.px;
+        syy += pair.py * pair.py;
+        sxy += pair.px * pair.py;
+    }
+    const double nk = nKick, kT2 = kT * kT;
+    std::cout << "    (kick: <px> = " << sx / nk << ", <py> = " << sy / nk << " GeV; <px^2> = " << sxx / nk
+              << ", <py^2> = " << syy / nk << ", <px py> = " << sxy / nk << " GeV^2; kT^2 = " << kT2 << " GeV^2)\n";
+    check(kickKeepsPair, "Drell-Yan with the default kT kick: the muon pair keeps the generated mass and rapidity");
+    check(std::abs(sx / nk) < 5 * kT / std::sqrt(nk) && std::abs(sy / nk) < 5 * kT / std::sqrt(nk) &&
+              std::abs(sxx / nk - kT2) < 5 * kT2 * std::sqrt(2 / nk) && std::abs(syy / nk - kT2) < 5 * kT2 * std::sqrt(2 / nk) &&
+              std::abs(sxy / nk) < 5 * kT2 / std::sqrt(nk),
+          "Drell-Yan: the kick is two independent Gaussians of width kT in px and py");
 }
 
 // Compares a Monte Carlo cross section (the mean of n weights, from their sum and sum of
@@ -496,7 +531,7 @@ static void testRandom() {
 
     Random r(2024);
     const int n = 200000;
-    double lo = 1, hi = 0, sum = 0, sum2 = 0;
+    double lo = 1, hi = 0, sum = 0, sum2 = 0, sumPairs = 0, previous = 0;
     for (int i = 0; i < n; ++i) {
         const double u = r.uniform();
         lo = std::min(lo, u);
@@ -504,11 +539,17 @@ static void testRandom() {
         const double g = r.gauss(0, 1);
         sum += g;
         sum2 += g * g;
+        if (i % 2) sumPairs += previous * g; // the two Gaussians of one Box-Muller pair
+        previous = g;
     }
     check(lo >= 0 && hi < 1, "uniform() stays in [0, 1)");
     // Standard errors of the sample mean and variance are 1/sqrt(n) and sqrt(2/n).
     check(std::abs(sum / n) < 5 / std::sqrt(n) && std::abs(sum2 / n - 1) < 5 * std::sqrt(2.0 / n),
           "gauss(0, 1) has mean 0 and variance 1");
+    // The two Gaussians of a pair must be independent too (the Drell-Yan kick draws kx and ky
+    // from one pair); a spare equal to the first value has the right mean and variance, but
+    // <g1 g2> = 1. Its standard error is 1/sqrt(n/2).
+    check(std::abs(sumPairs / (n / 2)) < 5 / std::sqrt(n / 2.0), "the two Gaussians of a pair are uncorrelated");
 }
 
 static void testHistogram() {
