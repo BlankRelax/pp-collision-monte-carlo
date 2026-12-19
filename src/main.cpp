@@ -322,13 +322,15 @@ int main(int argc, char** argv) {
             const Vec4& muP = ev.particles[3].p;
             const Vec4 z = muM + muP;
             const double w = ev.weight;
+            // Each muon's pT and eta serve a plot and the detector cut below; worked out once.
+            const double ptM = muM.pT(), ptP = muP.pT(), etaM = muM.eta(), etaP = muP.eta();
             plots[0].hist.fill(z.m(), w);
             plots[1].hist.fill(z.rapidity(), w);
             plots[2].hist.fill(z.pT(), w);
-            plots[3].hist.fill(muM.pT(), w);
-            plots[3].hist.fill(muP.pT(), w);
-            plots[4].hist.fill(muM.eta(), w);
-            plots[4].hist.fill(muP.eta(), w);
+            plots[3].hist.fill(ptM, w);
+            plots[3].hist.fill(ptP, w);
+            plots[4].hist.fill(etaM, w);
+            plots[4].hist.fill(etaP, w);
             plots[5].hist.fill(ev.cosThetaStar, w);
             if (ev.cosThetaStar > 0) {
                 forward += w;
@@ -340,8 +342,8 @@ int main(int argc, char** argv) {
                 backwardByMass->fill(z.m(), w);
             }
             // A typical LHC detector only sees muons that are central and not too soft.
-            const auto seen = [](const Vec4& p) { return p.pT() > 25 && std::abs(p.eta()) < 2.5; };
-            if (seen(muM) && seen(muP)) {
+            const auto seen = [](double pt, double eta) { return pt > 25 && std::abs(eta) < 2.5; };
+            if (seen(ptM, etaM) && seen(ptP, etaP)) {
                 fiducial += w;
                 fiducial2 += w * w;
             }
