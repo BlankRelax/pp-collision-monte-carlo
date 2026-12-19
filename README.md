@@ -5,7 +5,7 @@ the Large Hadron Collider (LHC). It predicts **how often** a given kind of colli
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
 simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,000
-lines of code, excluding comments and blank lines (1,530 with them, plus 620 lines of
+lines of code, excluding comments and blank lines (1,546 with them, plus 625 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
@@ -467,7 +467,7 @@ The heart of the program is the event loop in `main.cpp`. Everything else exists
 make each line of it meaningful:
 
 ```cpp
-for (long i = 0; i < opt.events; ++i) {
+for (long long i = 0; i < opt.events; ++i) {
     const double w = process->generate(rng, ev);   // random collision + its weight
     stats.add(w);                                   // running average = cross section
     if (w > 0) analyse(ev);                         // fill histograms with weight w

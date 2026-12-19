@@ -18,6 +18,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 
 using namespace ppmc;
 
@@ -562,13 +563,17 @@ static void testHistogram() {
     h.fill(std::numeric_limits<double>::quiet_NaN(), 16);
     check(h.integral() == 3 && h.underflow() == 4 && h.overflow() == 24,
           "in-range, underflow, overflow and NaN values land in the right place");
-    bool threw = false;
-    try {
-        Histogram bad("bad", "x", 0, 0, 1);
-    } catch (const std::invalid_argument&) {
-        threw = true;
+    // Neither an empty histogram nor one with an empty or upside-down range can be built:
+    // either would divide by zero or bin everything as overflow.
+    int rejected = 0;
+    for (const auto& [bins, lo, hi] : {std::tuple{0, 0.0, 1.0}, std::tuple{10, 1.0, 1.0}, std::tuple{10, 2.0, 1.0}}) {
+        try {
+            Histogram bad("bad", "x", bins, lo, hi);
+        } catch (const std::invalid_argument&) {
+            ++rejected;
+        }
     }
-    check(threw, "a histogram with no bins is rejected");
+    check(rejected == 3, "a histogram with no bins, or with an empty or upside-down range, is rejected");
 
     // What the CSV files report: each bin's weights summed and divided by the number of events
     // N and the bin width, a differential cross section such as dsigma/dM, with the error
@@ -597,7 +602,7 @@ static void testHistogram() {
     check(close(a.value(0), 1.0 / 3, 1e-12) && close(a.error(0), 2 * std::sqrt(104.0) / 36, 1e-12) && a.value(1) == -1,
           "the asymmetry of two histograms and its error match a hand calculation");
     check(close(asymmetryError(4, 10, 2, 4), 2 * std::sqrt(104.0) / 36, 1e-12), "asymmetryError() matches the same hand calculation");
-    threw = false;
+    bool threw = false;
     try {
         Histogram::asymmetry("bad", forward, Histogram("other", "x", 3, 0, 2));
     } catch (const std::invalid_argument&) {

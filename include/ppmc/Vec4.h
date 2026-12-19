@@ -21,8 +21,10 @@ struct Vec4 {
     double m2() const { return e * e - px * px - py * py - pz * pz; }
     double m() const { const double v = m2(); return v > 0 ? std::sqrt(v) : 0.0; }
     double p() const { return std::sqrt(px * px + py * py + pz * pz); }
-    // Momentum transverse to the beam (z) axis.
-    double pT() const { return std::hypot(px, py); }
+    // Momentum transverse to the beam (z) axis. Not std::hypot, which guards against an
+    // overflow or underflow that no GeV-scale momentum comes near, at several times the
+    // cost of the square root; the analysis asks for pT several times per event.
+    double pT() const { return std::sqrt(px * px + py * py); }
     double phi() const { return std::atan2(py, px); }
     // Rapidity y = 1/2 ln((E+pz)/(E-pz)); additive under boosts along z.
     double rapidity() const { return 0.5 * std::log((e + pz) / (e - pz)); }

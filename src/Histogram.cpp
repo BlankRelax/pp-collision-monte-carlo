@@ -9,11 +9,22 @@
 
 namespace ppmc {
 
-Histogram::Histogram(std::string name, std::string xLabel, int nBins, double lo, double hi)
-    : name_(std::move(name)), xLabel_(std::move(xLabel)), n_(nBins), lo_(lo), hi_(hi),
-      width_((hi - lo) / nBins), sumW_(nBins > 0 ? nBins : 0, 0.0), sumW2_(nBins > 0 ? nBins : 0, 0.0) {
-    if (nBins <= 0 || !(hi > lo)) throw std::invalid_argument("histogram '" + name_ + "' needs nBins > 0 and hi > lo");
+namespace {
+
+// Checks the binning before any member is computed from it: with it done in the
+// constructor body, an empty histogram had already divided by nBins = 0 (undefined
+// behaviour for a double too, which the sanitizers report, though every compiler so far
+// gave inf) before the body got to reject it.
+int checkedBins(const std::string& name, int nBins, double lo, double hi) {
+    if (nBins <= 0 || !(hi > lo)) throw std::invalid_argument("histogram '" + name + "' needs nBins > 0 and hi > lo");
+    return nBins;
 }
+
+} // namespace
+
+Histogram::Histogram(std::string name, std::string xLabel, int nBins, double lo, double hi)
+    : name_(std::move(name)), xLabel_(std::move(xLabel)), n_(checkedBins(name_, nBins, lo, hi)), lo_(lo), hi_(hi),
+      width_((hi - lo) / nBins), sumW_(nBins, 0.0), sumW2_(nBins, 0.0) {}
 
 void Histogram::fill(double x, double w) {
     // A NaN would fail both range checks below, and converting it to an int is

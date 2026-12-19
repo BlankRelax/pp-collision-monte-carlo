@@ -34,7 +34,7 @@ namespace {
 
 struct Options {
     std::string process = "dy";
-    long events = 200000;
+    long long events = 200000; // not long, which is 32 bits on Windows: 2^31 events run in some twenty minutes
     unsigned long long seed = 12345;
     double sqrtS = 13000;
     double massMin = 60, massMax = 120, kT = 2.0;
@@ -81,8 +81,8 @@ Examples
 }
 
 // Parses all of `text` as a T, so "abc" or "10x" are reported as errors instead of being
-// truncated or crashing the program. Event counts are often written as 1e6, so a long is
-// read through a double and must come out a whole number that fits.
+// truncated or crashing the program. Event counts are often written as 1e6, so a long long
+// is read through a double and must come out a whole number that fits.
 template <typename T>
 T parseNumber(const std::string& option, const std::string& text) {
     std::size_t used = 0;
@@ -94,11 +94,11 @@ T parseNumber(const std::string& option, const std::string& text) {
             ok = ok && std::isfinite(value);
         } else if constexpr (std::is_same_v<T, int>) {
             value = std::stoi(text, &used);
-        } else if constexpr (std::is_same_v<T, long>) {
+        } else if constexpr (std::is_same_v<T, long long>) {
             const double d = std::stod(text, &used);
-            const double limit = std::ldexp(1.0, std::numeric_limits<long>::digits); // 2^63
+            const double limit = std::ldexp(1.0, std::numeric_limits<long long>::digits); // 2^63
             ok = ok && std::isfinite(d) && d == std::trunc(d) && d >= -limit && d < limit;
-            value = ok ? static_cast<long>(d) : 0;
+            value = ok ? static_cast<long long>(d) : 0;
         } else {
             static_assert(std::is_same_v<T, unsigned long long>);
             ok = ok && text.find('-') == std::string::npos; // stoull silently wraps "-1"
@@ -122,7 +122,7 @@ bool parseArgsOrThrow(int argc, char** argv, Options& o) {
         };
         if (a == "--help" || a == "-h") { printUsage(); std::exit(0); }
         else if (a == "--process") o.process = next();
-        else if (a == "--events") o.events = parseNumber<long>(a, next());
+        else if (a == "--events") o.events = parseNumber<long long>(a, next());
         else if (a == "--seed") o.seed = parseNumber<unsigned long long>(a, next());
         else if (a == "--sqrts") o.sqrtS = parseNumber<double>(a, next());
         else if (a == "--mmin") o.massMin = parseNumber<double>(a, next());
@@ -209,7 +209,7 @@ std::string particleName(int id) {
     return it != names.end() ? it->second : std::to_string(id);
 }
 
-void printEvent(const Event& ev, long index) {
+void printEvent(const Event& ev, long long index) {
     std::cout << "\n  Event " << index << ":  " << ev.channel << "\n";
     std::cout << "    weight = " << std::scientific << std::setprecision(3) << ev.weight << " pb,  x1 = "
               << std::fixed << std::setprecision(5) << ev.x1 << ",  x2 = " << ev.x2
@@ -233,14 +233,14 @@ void printEvent(const Event& ev, long index) {
 
 // Monte Carlo estimate of a cross section from the sum and sum of squares of N weights:
 // the mean, and its standard error sqrt((<w^2> - <w>^2) / N).
-double mcError(double sumW, double sumW2, long n) {
+double mcError(double sumW, double sumW2, long long n) {
     const double m = sumW / n;
     return std::sqrt(std::max(0.0, sumW2 / n - m * m) / n);
 }
 
 // Running mean and standard error of the event weights = the cross section estimate.
 struct WeightStats {
-    long n = 0, nonZero = 0;
+    long long n = 0, nonZero = 0;
     double sumW = 0, sumW2 = 0, maxW = 0;
     void add(double w) {
         ++n;
@@ -322,13 +322,15 @@ int main(int argc, char** argv) {
             const Vec4& muP = ev.particles[3].p;
             const Vec4 z = muM + muP;
             const double w = ev.weight;
+            // Each muon's pT and eta serve a plot and the detector cut below; worked out once.
+            const double ptM = muM.pT(), ptP = muP.pT(), etaM = muM.eta(), etaP = muP.eta();
             plots[0].hist.fill(z.m(), w);
             plots[1].hist.fill(z.rapidity(), w);
             plots[2].hist.fill(z.pT(), w);
-            plots[3].hist.fill(muM.pT(), w);
-            plots[3].hist.fill(muP.pT(), w);
-            plots[4].hist.fill(muM.eta(), w);
-            plots[4].hist.fill(muP.eta(), w);
+            plots[3].hist.fill(ptM, w);
+            plots[3].hist.fill(ptP, w);
+            plots[4].hist.fill(etaM, w);
+            plots[4].hist.fill(etaP, w);
             plots[5].hist.fill(ev.cosThetaStar, w);
             if (ev.cosThetaStar > 0) {
                 forward += w;
@@ -340,8 +342,8 @@ int main(int argc, char** argv) {
                 backwardByMass->fill(z.m(), w);
             }
             // A typical LHC detector only sees muons that are central and not too soft.
-            const auto seen = [](const Vec4& p) { return p.pT() > 25 && std::abs(p.eta()) < 2.5; };
-            if (seen(muM) && seen(muP)) {
+            const auto seen = [](double pt, double eta) { return pt > 25 && std::abs(eta) < 2.5; };
+            if (seen(ptM, etaM) && seen(ptP, etaP)) {
                 fiducial += w;
                 fiducial2 += w * w;
             }
@@ -386,7 +388,7 @@ int main(int argc, char** argv) {
     Event ev;
     int shown = 0;
     const auto t0 = std::chrono::steady_clock::now();
-    for (long i = 0; i < opt.events; ++i) {
+    for (long long i = 0; i < opt.events; ++i) {
         const double w = process->generate(rng, ev);
         stats.add(w);
         if (w <= 0) continue;
