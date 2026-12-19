@@ -152,26 +152,28 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     me[QQBAR_GG] = 0.5 * ME::qqbarToGG(sh, th, uh);
 
     const int nChans = static_cast<int>(channels_.size());
-    double w[kMaxChannels];
+    double cumulative[kMaxChannels]; // running total of the channel weights, for the choice below
     double total = 0;
     int lastPositive = -1; // a channel with no weight must never be chosen, even by rounding
     for (int k = 0; k < nChans; ++k) {
         const Channel& c = channels_[k];
-        w[k] = f1[c.pdf1] * f2[c.pdf2] * norm * me[c.me];
-        total += w[k];
-        if (w[k] > 0) lastPositive = k;
+        const double w = f1[c.pdf1] * f2[c.pdf2] * norm * me[c.me];
+        total += w;
+        cumulative[k] = total;
+        if (w > 0) lastPositive = k;
     }
     const double weight = total * jacPT2 * jacY * GEV2_TO_PB;
     if (!(weight > 0)) return 0;
 
-    // 5) Choose one channel for this event, proportional to its contribution.
-    double r = rng.uniform() * total;
-    int chosenIndex = lastPositive;
-    for (int k = 0; k < nChans; ++k) {
-        if (r < w[k]) { chosenIndex = k; break; }
-        r -= w[k];
-    }
-    const Channel& chosen = channels_[chosenIndex];
+    // 5) Choose one channel for this event, proportional to its contribution: the first
+    //    whose running total exceeds a uniform r in [0, total), found by binary search. (The
+    //    gluon channels that take most events sit at the end of the list, so a scan from the
+    //    front passed some 70 of the 84 channels in a typical event.) A channel of weight 0
+    //    leaves the running total where it was, so it is never the first to exceed r; should
+    //    rounding put r at total itself, the last channel with any weight takes the event.
+    const double r = rng.uniform() * total;
+    const double* const hit = std::upper_bound(cumulative, cumulative + nChans, r);
+    const Channel& chosen = channels_[hit == cumulative + nChans ? lastPositive : static_cast<int>(hit - cumulative)];
 
     // 6) Four-momenta. The outgoing partons are back-to-back in the transverse plane;
     //    E = pT cosh y and pz = pT sinh y are written out through the exponentials.
