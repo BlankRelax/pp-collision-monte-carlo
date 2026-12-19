@@ -467,7 +467,7 @@ The heart of the program is the event loop in `main.cpp`. Everything else exists
 make each line of it meaningful:
 
 ```cpp
-for (long i = 0; i < opt.events; ++i) {
+for (long long i = 0; i < opt.events; ++i) {
     const double w = process->generate(rng, ev);   // random collision + its weight
     stats.add(w);                                   // running average = cross section
     if (w > 0) analyse(ev);                         // fill histograms with weight w
