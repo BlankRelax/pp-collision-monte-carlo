@@ -12,7 +12,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <random>
@@ -609,6 +612,32 @@ static void testHistogram() {
         threw = true;
     }
     check(threw, "an asymmetry of histograms with different binnings is rejected");
+
+    // The CSV files themselves, as section 5 of the README describes them and scripts/plot.py
+    // reads them: three '#' lines (title, x label, y label), the column header, and one row
+    // per bin with its edges and the value and error above, to eight significant digits; for
+    // an asymmetry the plain numbers, not densities. Written to a temporary file and read back.
+    const auto writtenCSV = [](const Histogram& hist, const std::string& yLabel) {
+        const std::filesystem::path path = std::filesystem::temp_directory_path() / "ppmc_test_histogram.csv";
+        hist.writeCSV(path.string(), yLabel);
+        std::ifstream in(path);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
+        std::filesystem::remove(path);
+        return text;
+    };
+    check(writtenCSV(density, "dsigma/dx [pb]") == "# density\n# x: x\n# y: dsigma/dx [pb]\nx_low,x_high,value,error\n"
+                                                   "0,0.5,3,2.236068\n0.5,1,0,0\n1,1.5,0,0\n1.5,2,1.5,1.5\n",
+          "writeCSV() writes the three '#' lines, the header and one row per bin, as the README documents");
+    check(writtenCSV(a, "A_FB") == "# a\n# x: x\n# y: A_FB\nx_low,x_high,value,error\n0,1,0.33333333,0.56655772\n1,2,-1,0\n",
+          "an asymmetry's CSV holds the asymmetry and its error themselves, not densities");
+    bool unwritable = false;
+    try {
+        density.writeCSV(std::filesystem::temp_directory_path().string(), "y"); // a directory, not a file
+    } catch (const std::runtime_error&) {
+        unwritable = true;
+    }
+    check(unwritable, "a CSV file that cannot be opened is reported");
 }
 
 int main() {

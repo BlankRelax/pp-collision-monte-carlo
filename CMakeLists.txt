@@ -35,6 +35,9 @@ endif()
 enable_testing()
 add_executable(test_physics tests/test_physics.cpp)
 target_link_libraries(test_physics PRIVATE ppmc_core)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+  target_link_libraries(test_physics PRIVATE stdc++fs) # the CSV test writes to the temporary directory
+endif()
 add_test(NAME physics COMMAND test_physics)
 
 # An --out path that cannot be a directory (here an existing file) must be reported
