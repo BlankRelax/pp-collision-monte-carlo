@@ -99,6 +99,31 @@ set_tests_properties(cli_no_event_in_phase_space PROPERTIES
 add_test(NAME cli_dy_rapidity_range COMMAND ppmc --mmin 4 --mmax 12 --events 1e3 --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_dy_rapidity_range PROPERTIES PASS_REGULAR_EXPRESSION " -9\\.00 \\| ")
 
+# The event printout (--show) runs in no other test: they all pass --show 0 or stop before the
+# first event. The first event of each process must come out as section 5 of the README shows
+# it, line by line: the subprocess, the weight line, the column header, the two incoming
+# partons with their four-momentum and pT, the two outgoing particles with their rapidity as
+# well, and the momentum balance. A Drell-Yan event carries the toy kT kick and says so; a
+# dijet event balances exactly and must not. (The line break is \r\n on Windows.)
+set(event_record_lines
+  "    weight = [0-9.]+e[-+][0-9]+ pb,  x1 = [0-9.]+,  x2 = [0-9.]+,  Q = [0-9.]+ GeV"
+  "    name  status +E +px +py +pz +pT +y"
+  "    [a-z]+ +in +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[0-9.]+"
+  "    [a-z]+ +in +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[0-9.]+"
+  "    [a-z+-]+ +out +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[0-9.]+ +[-0-9.]+"
+  "    [a-z+-]+ +out +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[0-9.]+ +[-0-9.]+"
+  "    momentum balance \\(in - out\\): \\([-0-9.]+, [-0-9.]+, [-0-9.]+, [-0-9.]+\\)")
+string(JOIN "\r?\n" event_record "  Event [0-9]+:  CHANNEL" ${event_record_lines})
+string(REPLACE "CHANNEL" "[a-z]+ [a-z]+ -> gamma\\*/Z -> mu mu" dy_event_record "${event_record}")
+string(REPLACE "CHANNEL" "[a-z' ]+ -> [a-z' ]+" dijet_event_record "${event_record}")
+add_test(NAME cli_show_event_dy COMMAND ppmc --events 10 --show 1 --quiet --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_show_event_dy PROPERTIES
+  PASS_REGULAR_EXPRESSION "${dy_event_record}\r?\n    \\(non-zero because of the toy kT kick")
+add_test(NAME cli_show_event_dijet COMMAND ppmc --process dijet --events 10 --show 1 --quiet --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_show_event_dijet PROPERTIES
+  PASS_REGULAR_EXPRESSION "${dijet_event_record}"
+  FAIL_REGULAR_EXPRESSION "toy kT kick")
+
 # End-to-end smoke runs: each process generates 2,000 events and must get as far
 # as writing its CSV files into smoke_out/, which the CI workflow then feeds to
 # scripts/plot.py (.github/workflows/ci.yml).
