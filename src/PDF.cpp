@@ -55,19 +55,6 @@ ToyPDF::Set ToyPDF::xfAll(double x) const {
             nG_ * xSea * omx4 * omx};   // (1 - x)^5
 }
 
-double ToyPDF::Set::xf(int id) const {
-    switch (id) {
-    case pdg::u: return uv + sea;
-    case pdg::d: return dv + sea;
-    case -pdg::u:
-    case -pdg::d:
-    case pdg::s:
-    case -pdg::s: return sea;
-    case pdg::gluon: return g;
-    default: return 0;
-    }
-}
-
 double ToyPDF::xf(int id, double x) const { return xfAll(x).xf(id); }
 
 double ToyPDF::f(int id, double x) const { return x > 0 ? xf(id, x) / x : 0; }
