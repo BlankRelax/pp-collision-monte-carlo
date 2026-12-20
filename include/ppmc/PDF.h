@@ -11,6 +11,8 @@
 //   * valence sum rules:  integral (u - ubar) dx = 2,  integral (d - dbar) dx = 1
 //   * momentum sum rule:  sum_i integral x f_i(x) dx = 1
 
+#include "ppmc/Constants.h"
+
 #include <ostream>
 
 namespace ppmc {
@@ -27,8 +29,20 @@ public:
         double g;   // x g(x)
         // Momentum density x f_i(x) for a PDG parton id (+-1 d, +-2 u, +-3 s, 21 g),
         // assembled from the shapes: u = u_v + S, d = d_v + S. Returns 0 for anything
-        // else (no charm or bottom in this toy proton).
-        double xf(int id) const;
+        // else (no charm or bottom in this toy proton). Defined here so that it inlines:
+        // the generators call it a dozen times per event, each a few compares and an add.
+        double xf(int id) const {
+            switch (id) {
+            case pdg::u: return uv + sea;
+            case pdg::d: return dv + sea;
+            case -pdg::u:
+            case -pdg::d:
+            case pdg::s:
+            case -pdg::s: return sea;
+            case pdg::gluon: return g;
+            default: return 0;
+            }
+        }
     };
     // Evaluates all four shapes at once. The generators need every species of one
     // beam per event, and the shapes share their powers of x and (1 - x), so this
