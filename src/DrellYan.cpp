@@ -31,39 +31,49 @@ Charges chargesOf(int id) {
     }
 }
 
-// The angle-independent part of q qbar -> gamma*/Z -> mu- mu+ at partonic energy^2 shat:
-// the squared helicity amplitudes summed over equal (same) and opposite quark and muon
-// helicities, and the overall factor pi alpha^2 / (8 shat Nc). These depend on the
-// flavour only through its charges, so u and c share one set and d, s and b another.
+// The flavour-independent part of q qbar -> gamma*/Z -> mu- mu+ at partonic energy^2 shat:
+// the Z propagator relative to the photon one, and the overall factor pi alpha^2 / (8 shat Nc).
+// Worked out once per event and shared by the up-type and down-type amplitudes below.
+struct Propagator {
+    std::complex<double> chi;
+    double norm;
+};
+
+Propagator propagator(double shat) {
+    const double s2 = SIN2_THETA_W, c2 = 1 - s2;
+    // Fixed-width Breit-Wigner, in units of the photon propagator. The PDG defines MZ and
+    // GAMMA_Z through a Breit-Wigner with an s-dependent width; used in this fixed-width form
+    // the pole sits GAMMA_Z^2 / (2 MZ) = 34 MeV higher, far below anything the toy resolves.
+    return {shat / std::complex<double>(shat - MZ * MZ, MZ * GAMMA_Z) / (s2 * c2),
+            PI * ALPHA_EM * ALPHA_EM / (8 * shat * N_COLORS)};
+}
+
+// The angle-independent part that depends on the quark: the squared helicity amplitudes
+// summed over equal (same) and opposite quark and muon helicities, with the overall factor
+// carried along. A flavour enters only through its charges, so u and c share one set and
+// d, s and b another.
 struct Amplitudes {
     double same, opposite, norm;
 };
 
-Amplitudes amplitudes(int quarkId, double shat) {
-    const double s2 = SIN2_THETA_W, c2 = 1 - s2;
+Amplitudes amplitudes(int quarkId, const Propagator& prop) {
+    const double s2 = SIN2_THETA_W;
     const Charges q = chargesOf(quarkId), l = chargesOf(pdg::muon);
 
     // Chiral Z couplings g_L = T3 - Q sin^2, g_R = -Q sin^2 (in units of e / (sin cos)).
     const double gq[2] = {q.t3 - q.q * s2, -q.q * s2}; // [L, R]
     const double gl[2] = {l.t3 - l.q * s2, -l.q * s2};
 
-    // Z propagator relative to the photon one, with a fixed-width Breit-Wigner. The PDG
-    // defines MZ and GAMMA_Z through a Breit-Wigner with an s-dependent width; used in
-    // this fixed-width form the pole sits GAMMA_Z^2 / (2 MZ) = 34 MeV higher, far below
-    // anything the toy resolves.
-    const std::complex<double> chi =
-        shat / std::complex<double>(shat - MZ * MZ, MZ * GAMMA_Z) / (s2 * c2);
-
     // Helicity amplitudes A_ij: photon exchange + Z exchange, for quark helicity i
     // and lepton helicity j. Same-helicity pairs prefer (1+cos)^2, opposite (1-cos)^2.
     double same = 0, opposite = 0;
     for (int i = 0; i < 2; ++i)
         for (int j = 0; j < 2; ++j) {
-            const double a2 = std::norm(q.q * l.q + gq[i] * gl[j] * chi);
+            const double a2 = std::norm(q.q * l.q + gq[i] * gl[j] * prop.chi);
             (i == j ? same : opposite) += a2;
         }
 
-    return {same, opposite, PI * ALPHA_EM * ALPHA_EM / (8 * shat * N_COLORS)};
+    return {same, opposite, prop.norm};
 }
 
 // d(sigma)/d(cos theta) from the amplitudes, in GeV^-2 and colour-averaged.
@@ -86,7 +96,7 @@ DrellYan::DrellYan(const ToyPDF& pdf, DrellYanConfig cfg) : pdf_(pdf), cfg_(cfg)
 }
 
 double DrellYan::dSigmaDCosTheta(int quarkId, double shat, double cosTheta) {
-    return dSigmaFrom(amplitudes(quarkId, shat), cosTheta);
+    return dSigmaFrom(amplitudes(quarkId, propagator(shat)), cosTheta);
 }
 
 double DrellYan::generate(Random& rng, Event& ev) {
@@ -128,9 +138,11 @@ double DrellYan::generate(Random& rng, Event& ev) {
     //    either proton. If it comes from proton 2 (moving along -z), the angle between
     //    quark and mu- is pi - theta. Each beam's PDFs are evaluated once, as x f(x);
     //    the common factor 1/(x1 x2) that turns them into f(x) goes into the weight.
-    //    The amplitudes are evaluated once per flavour type (d and s share them).
+    //    The Z propagator is evaluated once per event and the amplitudes once per flavour
+    //    type (d and s share them).
     const ToyPDF::Set pdf1 = pdf_.xfAll(x1), pdf2 = pdf_.xfAll(x2);
-    const Amplitudes upType = amplitudes(pdg::u, m2), downType = amplitudes(pdg::d, m2);
+    const Propagator prop = propagator(m2);
+    const Amplitudes upType = amplitudes(pdg::u, prop), downType = amplitudes(pdg::d, prop);
     struct Option { int id1, id2; double w; };
     Option opts[6];
     int nOpt = 0;
