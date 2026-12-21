@@ -73,6 +73,34 @@ set_tests_properties(cli_missing_value PROPERTIES
   PASS_REGULAR_EXPRESSION "missing value for --out"
   FAIL_REGULAR_EXPRESSION "Results")
 add_test(NAME cli_events_exponent COMMAND ppmc --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+# The values that the number parsing must refuse rather than quietly bend: a seed with a minus
+# sign (std::stoull would wrap it to 2^64 - 1 and run), an event count that is not a whole
+# number (truncated otherwise), one beyond 2^63 (undefined behaviour in the conversion) and
+# one of 0 (every cross section would be 0/0); and a misspelt option or process.
+add_test(NAME cli_seed_negative COMMAND ppmc --seed -1)
+set_tests_properties(cli_seed_negative PROPERTIES
+  PASS_REGULAR_EXPRESSION "invalid value '-1' for --seed"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_events_fraction COMMAND ppmc --events 2.5)
+set_tests_properties(cli_events_fraction PROPERTIES
+  PASS_REGULAR_EXPRESSION "invalid value '2.5' for --events"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_events_too_many COMMAND ppmc --events 1e19)
+set_tests_properties(cli_events_too_many PROPERTIES
+  PASS_REGULAR_EXPRESSION "invalid value '1e19' for --events"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_events_zero COMMAND ppmc --events 0)
+set_tests_properties(cli_events_zero PROPERTIES
+  PASS_REGULAR_EXPRESSION "--events must be positive"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_unknown_option COMMAND ppmc --event 10)
+set_tests_properties(cli_unknown_option PROPERTIES
+  PASS_REGULAR_EXPRESSION "unknown option --event"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_unknown_process COMMAND ppmc --process wz)
+set_tests_properties(cli_unknown_process PROPERTIES
+  PASS_REGULAR_EXPRESSION "unknown process 'wz'"
+  FAIL_REGULAR_EXPRESSION "Results")
 set_tests_properties(cli_events_exponent PROPERTIES PASS_REGULAR_EXPRESSION "Events  : 1000 ")
 add_test(NAME cli_check_pdf_only COMMAND ppmc --check-pdf --mmin 200)
 set_tests_properties(cli_check_pdf_only PROPERTIES
