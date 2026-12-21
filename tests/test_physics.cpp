@@ -480,6 +480,26 @@ static void testCrossSections() {
               << yFurthest << ")\n";
     check(3 * inside > 2 * nTevatron && yFurthest > 3.6,
           "Dijets at 1960 GeV: rapidities are drawn up to the kinematic limit |y| = 3.67, not to the cut at 4.5");
+
+    // The channels are listed for the flavours that can be produced: the proton's own d, u
+    // and s at least (gg -> s sbar cannot be closed while s g -> s g is open) and at most the
+    // six the massless matrix elements cover. The generator sums the flavour channels of a
+    // pair as a multiple of one matrix element, which is only right within that range.
+    int refused = 0;
+    for (int flavours : {2, 7}) {
+        try {
+            QCDDijet bad(pdf, DijetConfig{13000, 50, 4.5, flavours});
+        } catch (const std::invalid_argument&) {
+            ++refused;
+        }
+    }
+    QCDDijet three(pdf, DijetConfig{13000, 50, 4.5, 3}), six(pdf, DijetConfig{13000, 50, 4.5, 6});
+    bool heavy = false; // with six flavours gg -> b bbar is open and some event must take it
+    for (long i = 0; i < 2000; ++i) {
+        three.generate(rng, ev);
+        if (six.generate(rng, ev) > 0) heavy |= std::abs(ev.particles[2].id) == 6;
+    }
+    check(refused == 2 && heavy, "a dijet generator is built for 3 to 6 produced flavours and refused outside that range");
 }
 
 static void testQCD() {
