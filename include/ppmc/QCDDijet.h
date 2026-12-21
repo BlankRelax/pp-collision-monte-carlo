@@ -17,7 +17,8 @@ struct DijetConfig {
     double sqrtS = 13000; // proton-proton centre-of-mass energy (GeV)
     double pTMin = 50;    // minimum transverse momentum of the outgoing partons (GeV)
     double yMax = 4.5;    // maximum |rapidity| of each outgoing parton
-    int nfFinal = 5;      // number of (massless) quark flavours that can be produced (at most 6)
+    int nfFinal = 5;      // number of (massless) quark flavours that can be produced: 3 (the proton's
+                          // own d, u and s) to 6
 };
 
 class QCDDijet : public Process {
@@ -48,19 +49,27 @@ public:
     };
 
 private:
-    // One subprocess with definite flavours, e.g. u g -> u g, where parton 3 is the one at
-    // rapidity y3. Which channels exist depends only on nfFinal, not on the event, so the
-    // constructor lists them once and generate() only works out their weights.
+    // The two colliding partons, one from each beam, and the channels open to them: a pair
+    // of gluons can make gg or any of nfFinal quark flavours, a quark and its own antiquark
+    // can stay as they are, turn into any other flavour or into gg, and qg, gq, qq and qq'
+    // have one channel each. Which pairs and channels exist depends only on nfFinal, not on
+    // the event, so the constructor lists them once; generate() weights the pairs, picks one
+    // and then picks its channel, which decides the flavours of the outgoing partons.
+    struct Pair {
+        int pdf1, pdf2;   // where the partons from beam 1 and beam 2 sit in the list of proton partons
+        int kind;         // which set of channels is open to them (gg, q qbar, qg, gq, qq or qq')
+        int first, count; // its channels in channels_
+    };
     struct Channel {
         int in1, in2, out3, out4; // PDG ids: from beam 1, from beam 2, at y3, at y4
-        int pdf1, pdf2;           // where in1 and in2 sit in the list of proton partons
         int me;                   // which of the event's matrix elements applies
         const char* label;
     };
     const ToyPDF& pdf_;
     DijetConfig cfg_;
     double ySample_; // rapidities are drawn from [-ySample_, ySample_]: yMax or the kinematic limit
-    std::vector<Channel> channels_;
+    std::vector<Pair> pairs_;       // the 49 pairs of partons, in the order of the list of proton partons
+    std::vector<Channel> channels_; // their channels, pair by pair
 };
 
 } // namespace ppmc
