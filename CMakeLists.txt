@@ -101,6 +101,37 @@ add_test(NAME cli_unknown_process COMMAND ppmc --process wz)
 set_tests_properties(cli_unknown_process PROPERTIES
   PASS_REGULAR_EXPRESSION "unknown process 'wz'"
   FAIL_REGULAR_EXPRESSION "Results")
+# The other values the run options refuse: a --sqrts of 0, a mass window that is upside down or
+# reaches --sqrts (no pair heavier than the collision exists), a negative --kt, a --ptmin of half
+# --sqrts or more (two such partons would outweigh the beams) and a --ymax of 0.
+add_test(NAME cli_sqrts_zero COMMAND ppmc --sqrts 0)
+set_tests_properties(cli_sqrts_zero PROPERTIES
+  PASS_REGULAR_EXPRESSION "--sqrts must be positive"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_mass_window_upside_down COMMAND ppmc --mmin 100 --mmax 50)
+set_tests_properties(cli_mass_window_upside_down PROPERTIES
+  PASS_REGULAR_EXPRESSION "need 0 < --mmin < --mmax < --sqrts"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_mass_window_at_sqrts COMMAND ppmc --mmax 13000)
+set_tests_properties(cli_mass_window_at_sqrts PROPERTIES
+  PASS_REGULAR_EXPRESSION "need 0 < --mmin < --mmax < --sqrts"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_kt_negative COMMAND ppmc --kt -1)
+set_tests_properties(cli_kt_negative PROPERTIES
+  PASS_REGULAR_EXPRESSION "--kt must not be negative"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_ptmin_half_sqrts COMMAND ppmc --process dijet --ptmin 6500)
+set_tests_properties(cli_ptmin_half_sqrts PROPERTIES
+  PASS_REGULAR_EXPRESSION "need 2\\*--ptmin < --sqrts"
+  FAIL_REGULAR_EXPRESSION "Results")
+add_test(NAME cli_ymax_zero COMMAND ppmc --process dijet --ymax 0)
+set_tests_properties(cli_ymax_zero PROPERTIES
+  PASS_REGULAR_EXPRESSION "--ymax must be positive"
+  FAIL_REGULAR_EXPRESSION "Results")
+# --help must print the usage, naming every option, and exit with 0, so that a script can tell
+# it from an error. The exit code is ignored once a PASS_REGULAR_EXPRESSION is set, so a CMake
+# script runs the program and checks both (tests/check_help.cmake).
+add_test(NAME cli_help COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_help.cmake)
 set_tests_properties(cli_events_exponent PROPERTIES PASS_REGULAR_EXPRESSION "Events  : 1000 ")
 add_test(NAME cli_check_pdf_only COMMAND ppmc --check-pdf --mmin 200)
 set_tests_properties(cli_check_pdf_only PROPERTIES
