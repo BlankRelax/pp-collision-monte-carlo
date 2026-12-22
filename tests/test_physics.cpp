@@ -19,6 +19,7 @@
 #include <limits>
 #include <map>
 #include <random>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -658,6 +659,33 @@ static void testHistogram() {
         unwritable = true;
     }
     check(unwritable, "a CSV file that cannot be opened is reported");
+
+    // The bar chart drawn in the terminal after a run (printASCII): the title with the y label,
+    // a rule, one row per bin with its lower edge, a bar of '#' as long as the value's share
+    // of the largest value (50 characters) and the value itself, then a rule and the x label.
+    // The same two histograms as above: the density's bins of 3, 0, 0 and 1.5 pb give bars of
+    // 50, 0, 0 and 25 characters. A histogram with a negative bin, such as the asymmetry's
+    // 1/3 and -1, moves the zero line to the middle of the bar field, 24 characters in, and
+    // its bars grow to the right of the line for a positive value (8 characters for 1/3) and
+    // to the left for a negative one (all 24 for -1).
+    const auto printed = [](const Histogram& hist, const std::string& yLabel) {
+        std::ostringstream os;
+        hist.printASCII(os, yLabel);
+        return os.str();
+    };
+    const std::string rule = "  " + std::string(80, '-') + "\n";
+    check(printed(density, "dsigma/dx [pb]") ==
+              "\n  density   [y = dsigma/dx [pb]]\n" + rule +
+              "       0.00 | " + std::string(50, '#') + " 3.000e+00\n" +
+              "       0.50 | " + std::string(50, ' ') + " 0.000e+00\n" +
+              "       1.00 | " + std::string(50, ' ') + " 0.000e+00\n" +
+              "       1.50 | " + std::string(25, '#') + std::string(25, ' ') + " 1.500e+00\n" + rule + "  x = x\n",
+          "printASCII() draws one row per bin, a bar of '#' in proportion to the largest value and the value itself");
+    check(printed(a, "A_FB") ==
+              "\n  a   [y = A_FB]\n" + rule +
+              "       0.00 | " + std::string(24, ' ') + "|" + std::string(8, '#') + std::string(17, ' ') + " 3.333e-01\n" +
+              "       1.00 | " + std::string(24, '#') + "|" + std::string(25, ' ') + " -1.000e+00\n" + rule + "  x = x\n",
+          "with a negative bin the zero line runs down the middle and the bars grow to either side of it");
 }
 
 int main() {

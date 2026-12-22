@@ -53,11 +53,12 @@ private:
     // of gluons can make gg or any of nfFinal quark flavours, a quark and its own antiquark
     // can stay as they are, turn into any other flavour or into gg, and qg, gq, qq and qq'
     // have one channel each. Which pairs and channels exist depends only on nfFinal, not on
-    // the event, so the constructor lists them once; generate() weights the pairs, picks one
-    // and then picks its channel, which decides the flavours of the outgoing partons.
+    // the event, so the constructor lists them once; generate() weights the pairs, parton of
+    // beam 1 by parton of beam 1, picks the parton, then its partner from beam 2 and then the
+    // pair's channel, which decides the flavours of the outgoing partons. Which of the six
+    // kinds of pair (gg, q qbar, qg, gq, qq or qq') two partons make follows from the partons
+    // alone and is tabulated at compile time in QCDDijet.cpp.
     struct Pair {
-        int pdf1, pdf2;   // where the partons from beam 1 and beam 2 sit in the list of proton partons
-        int kind;         // which set of channels is open to them (gg, q qbar, qg, gq, qq or qq')
         int first, count; // its channels in channels_
     };
     struct Channel {
@@ -68,7 +69,7 @@ private:
     const ToyPDF& pdf_;
     DijetConfig cfg_;
     double ySample_; // rapidities are drawn from [-ySample_, ySample_]: yMax or the kinematic limit
-    std::vector<Pair> pairs_;       // the 49 pairs of partons, in the order of the list of proton partons
+    std::vector<Pair> pairs_;       // the 49 pairs of partons, in the order of the list of proton partons, beam 1 outermost
     std::vector<Channel> channels_; // their channels, pair by pair
 };
 
