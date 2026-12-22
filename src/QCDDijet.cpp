@@ -40,7 +40,6 @@ namespace {
 // listed, and the pairs themselves: one parton from each beam.
 constexpr int kPartons = 7;
 constexpr int kPartonIds[kPartons] = {-3, -2, -1, 1, 2, 3, pdg::gluon};
-constexpr int kPairs = kPartons * kPartons;
 // The toy proton holds d, u and s, so at least those three flavours can come out (gg -> s sbar
 // cannot be closed while s g -> s g is open); the matrix elements treat up to six as massless.
 constexpr int kMinNf = 3, kMaxNf = 6;
@@ -49,7 +48,29 @@ constexpr int kMinNf = 3, kMaxNf = 6;
 enum MatrixElementId { GG_GG, GG_QQBAR, QG_QG, GQ_QG, QQ_SAME, QQ_PRIME, QQBAR_SAME, QQBAR_QPQPBAR, QQBAR_GG, N_ME };
 
 // The six kinds of pair, each with the same channels open to it whatever the flavours.
-enum PairKind { PAIR_GG, PAIR_QQBAR, PAIR_QG, PAIR_GQ, PAIR_QQ, PAIR_QQPRIME, N_KINDS };
+enum PairKind { PAIR_GG, PAIR_QQBAR, PAIR_QG, PAIR_GQ, PAIR_QQ, PAIR_QQPRIME };
+constexpr int kKinds = PAIR_QQPRIME + 1;
+
+// The kind of pair made by the partons at places k1 (beam 1) and k2 (beam 2) of kPartonIds.
+constexpr PairKind pairKind(int k1, int k2) {
+    const int i = kPartonIds[k1], j = kPartonIds[k2];
+    if (i == pdg::gluon) return j == pdg::gluon ? PAIR_GG : PAIR_GQ;
+    if (j == pdg::gluon) return PAIR_QG;
+    return i == j ? PAIR_QQ : i == -j ? PAIR_QQBAR : PAIR_QQPRIME;
+}
+
+// The same for all 49 pairs, worked out at compile time: generate() needs the kind of every
+// pair of every event, and with the two places as indices it is one load from a constant table.
+struct PairKinds {
+    PairKind kind[kPartons][kPartons];
+};
+constexpr PairKinds pairKinds() {
+    PairKinds table{};
+    for (int k1 = 0; k1 < kPartons; ++k1)
+        for (int k2 = 0; k2 < kPartons; ++k2) table.kind[k1][k2] = pairKind(k1, k2);
+    return table;
+}
+constexpr PairKinds kPairKinds = pairKinds();
 
 } // namespace
 
@@ -63,43 +84,35 @@ QCDDijet::QCDDijet(const ToyPDF& pdf, DijetConfig cfg) : pdf_(pdf), cfg_(cfg) {
     ySample_ = std::min(cfg_.yMax, std::acosh(cfg_.sqrtS / (2 * cfg_.pTMin)));
 
     // Every pair of partons from the two beams, with every (initial pair -> final pair)
-    // channel open to it. generate() weights each pair with the PDFs and the matrix elements
-    // of its kind, then picks one of its channels.
+    // channel open to its kind. generate() weights each pair with the PDFs and the matrix
+    // elements of its kind, then picks one of its channels.
     const int nf = cfg_.nfFinal;
     for (int k1 = 0; k1 < kPartons; ++k1) {
         const int i = kPartonIds[k1];
         for (int k2 = 0; k2 < kPartons; ++k2) {
             const int j = kPartonIds[k2];
-            Pair pair{k1, k2, 0, static_cast<int>(channels_.size()), 0};
+            Pair pair{static_cast<int>(channels_.size()), 0};
             const auto add = [&](int out3, int out4, int me, const char* label) {
                 channels_.push_back({i, j, out3, out4, me, label});
                 ++pair.count;
             };
-            const bool gi = i == pdg::gluon, gj = j == pdg::gluon;
-
-            if (gi && gj) {
-                pair.kind = PAIR_GG;
+            switch (kPairKinds.kind[k1][k2]) {
+            case PAIR_GG:
                 add(21, 21, GG_GG, "gg -> gg");
                 for (int q = 1; q <= nf; ++q) add(q, -q, GG_QQBAR, "gg -> q qbar");
-            } else if (!gi && gj) {
-                pair.kind = PAIR_QG;
-                add(i, 21, QG_QG, "qg -> qg");
-            } else if (gi && !gj) {
-                pair.kind = PAIR_GQ;
-                add(j, 21, GQ_QG, "qg -> qg");
-            } else if (i == j) {
-                pair.kind = PAIR_QQ;
-                add(i, j, QQ_SAME, "qq -> qq");
-            } else if (i == -j) {
-                pair.kind = PAIR_QQBAR;
+                break;
+            case PAIR_QG: add(i, 21, QG_QG, "qg -> qg"); break;
+            case PAIR_GQ: add(j, 21, GQ_QG, "qg -> qg"); break;
+            case PAIR_QQ: add(i, j, QQ_SAME, "qq -> qq"); break;
+            case PAIR_QQBAR: {
                 add(i, j, QQBAR_SAME, "q qbar -> q qbar");
                 const int sign = i > 0 ? 1 : -1;
                 for (int q = 1; q <= nf; ++q)
                     if (q != std::abs(i)) add(sign * q, -sign * q, QQBAR_QPQPBAR, "q qbar -> q' qbar'");
                 add(21, 21, QQBAR_GG, "q qbar -> gg");
-            } else {
-                pair.kind = PAIR_QQPRIME;
-                add(i, j, QQ_PRIME, "qq' -> qq'");
+                break;
+            }
+            case PAIR_QQPRIME: add(i, j, QQ_PRIME, "qq' -> qq'"); break;
             }
             pairs_.push_back(pair);
         }
@@ -152,10 +165,15 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     //    pair, summed once per kind. Parton "3" is the one at rapidity y3. For identical
     //    outgoing partons, summing over all (y3, y4) counts each configuration twice, hence the
     //    factors 1/2. The PDFs are evaluated once per beam, all species together, the matrix
-    //    elements once per event, and the loop runs over the 49 pairs, not the 84 channels: a
+    //    elements once per event, and the sum runs over the 49 pairs, not the 84 channels: a
     //    pair of gluons can make gg or any of nf flavours, a quark and its antiquark can stay,
     //    become any of the nf - 1 other flavours or gg, and each of these flavour channels
     //    weighs the same. Which one an event takes is decided after the pair is chosen, below.
+    //    The sum goes parton of beam 1 by parton of beam 1: each parton's x1 f_i(x1) times the
+    //    sum over its seven possible partners of x2 f_j(x2) times the matrix elements of the
+    //    kind of pair the two make. The seven partner sums do not depend on each other, so the
+    //    processor works on them side by side; one running total over the 49 pairs would be a
+    //    chain of 49 additions, each waiting for the one before it.
     const ToyPDF::Set pdf1 = pdf_.xfAll(x1), pdf2 = pdf_.xfAll(x2);
     double f1[kPartons], f2[kPartons];
     for (int k = 0; k < kPartons; ++k) {
@@ -173,7 +191,7 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     me[QQBAR_QPQPBAR] = ME::qqbarToQpQpbar(sh, th, uh); // per produced flavour
     me[QQBAR_GG] = 0.5 * ME::qqbarToGG(sh, th, uh);
     const int nf = cfg_.nfFinal;
-    double kindME[N_KINDS]; // dsigma_hat/dt summed over the channels of each kind of pair
+    double kindME[kKinds]; // dsigma_hat/dt summed over the channels of each kind of pair
     kindME[PAIR_GG] = norm * (me[GG_GG] + nf * me[GG_QQBAR]);
     kindME[PAIR_QQBAR] = norm * (me[QQBAR_SAME] + (nf - 1) * me[QQBAR_QPQPBAR] + me[QQBAR_GG]);
     kindME[PAIR_QG] = norm * me[QG_QG];
@@ -181,30 +199,42 @@ double QCDDijet::generate(Random& rng, Event& ev) {
     kindME[PAIR_QQ] = norm * me[QQ_SAME];
     kindME[PAIR_QQPRIME] = norm * me[QQ_PRIME];
 
-    double cumulative[kPairs]; // running total of the pair weights, for the choice below
+    double partners[kPartons]; // for each parton of beam 1, the sum over its partners from beam 2
+    for (int k1 = 0; k1 < kPartons; ++k1) {
+        double sum = 0;
+        for (int k2 = 0; k2 < kPartons; ++k2) sum += f2[k2] * kindME[kPairKinds.kind[k1][k2]];
+        partners[k1] = sum;
+    }
+    double cumulative[kPartons]; // running total of the weights of the beam-1 partons, for the choice below
     double total = 0;
-    for (int p = 0; p < kPairs; ++p) {
-        const Pair& pr = pairs_[p];
-        total += f1[pr.pdf1] * f2[pr.pdf2] * kindME[pr.kind];
-        cumulative[p] = total;
+    for (int k1 = 0; k1 < kPartons; ++k1) {
+        total += f1[k1] * partners[k1];
+        cumulative[k1] = total;
     }
     const double weight = total * jacPT2 * jacY * GEV2_TO_PB;
     if (!(weight > 0)) return 0;
 
-    // 5) Choose the pair for this event, proportional to its contribution: the first whose
-    //    running total exceeds a uniform r in [0, total), found by binary search. A pair of
-    //    weight 0 leaves the running total where it was, so it is never the first to exceed r;
-    //    should rounding put r at total itself, the last pair that added to the total takes
-    //    the event. Then the channel within the pair, by the same rule, each channel of the
-    //    pair weighing the luminosity times its own matrix element; the last one takes
-    //    whatever rounding leaves over.
+    // 5) Choose the parton from beam 1 for this event, proportional to its weight: the first
+    //    whose running total exceeds a uniform r in [0, total), found by binary search. A
+    //    parton of weight 0 leaves the running total where it was, so it is never the first to
+    //    exceed r; should rounding put r at total itself, the last parton that added to the
+    //    total takes the event. Then its partner from beam 2 by the same rule, each pair
+    //    weighing its luminosity times the matrix elements of its kind, and then the channel
+    //    within the pair, each weighing the luminosity times its own matrix element; the last
+    //    partner and the last channel take whatever rounding leaves over.
     const double r = rng.uniform() * total;
-    int p = static_cast<int>(std::upper_bound(cumulative, cumulative + kPairs, r) - cumulative);
-    if (p == kPairs)
-        for (p = kPairs - 1; p > 0 && cumulative[p] == cumulative[p - 1]; --p) {}
-    const Pair& pair = pairs_[p];
-    const double lumi = f1[pair.pdf1] * f2[pair.pdf2];
-    double below = p > 0 ? cumulative[p - 1] : 0; // the running total just before the pair
+    int k1 = static_cast<int>(std::upper_bound(cumulative, cumulative + kPartons, r) - cumulative);
+    if (k1 == kPartons)
+        for (k1 = kPartons - 1; k1 > 0 && cumulative[k1] == cumulative[k1 - 1]; --k1) {}
+    double below = k1 > 0 ? cumulative[k1 - 1] : 0; // the running total just before this parton's pairs
+    int k2 = 0;
+    for (const int last = kPartons - 1; k2 < last; ++k2) {
+        const double next = below + f1[k1] * f2[k2] * kindME[kPairKinds.kind[k1][k2]];
+        if (r < next) break;
+        below = next;
+    }
+    const Pair& pair = pairs_[k1 * kPartons + k2];
+    const double lumi = f1[k1] * f2[k2];
     int k = pair.first;
     for (const int last = pair.first + pair.count - 1; k < last; ++k) {
         below += lumi * norm * me[channels_[k].me];
