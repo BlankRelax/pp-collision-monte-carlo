@@ -26,17 +26,6 @@ Histogram::Histogram(std::string name, std::string xLabel, int nBins, double lo,
     : name_(std::move(name)), xLabel_(std::move(xLabel)), n_(checkedBins(name_, nBins, lo, hi)), lo_(lo), hi_(hi),
       width_((hi - lo) / nBins), sumW_(nBins, 0.0), sumW2_(nBins, 0.0) {}
 
-void Histogram::fill(double x, double w) {
-    // A NaN would fail both range checks below, and converting it to an int is
-    // undefined behaviour (in practice a wild index), so count it as overflow.
-    if (std::isnan(x)) { over_ += w; return; }
-    if (x < lo_) { under_ += w; return; }
-    if (x >= hi_) { over_ += w; return; }
-    const int k = std::min(n_ - 1, static_cast<int>((x - lo_) / width_));
-    sumW_[k] += w;
-    sumW2_[k] += w * w;
-}
-
 void Histogram::scale(double f) {
     for (int k = 0; k < n_; ++k) {
         sumW_[k] *= f;

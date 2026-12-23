@@ -3,7 +3,7 @@
 
 #include "ppmc/Vec4.h"
 
-#include <string>
+#include <string_view>
 #include <vector>
 
 namespace ppmc {
@@ -15,18 +15,21 @@ struct Particle {
 };
 
 struct Event {
-    double weight = 0;   // contribution to the cross section, in pb (see README)
-    std::string channel; // which partonic subprocess produced it, e.g. "qqbar->gamma*/Z->mumu"
+    double weight = 0; // contribution to the cross section, in pb (see README)
+    // Which partonic subprocess produced it, e.g. "qg -> qg". A view of a string literal (or
+    // of other storage that outlives the event, never of a temporary), so that naming the
+    // subprocess costs an event two words rather than a copy of the text.
+    std::string_view channel;
     double x1 = 0, x2 = 0; // momentum fractions of the two colliding partons
     double scale = 0;      // hard scale Q of the collision (GeV)
     double cosThetaStar = 0; // decay angle in the partonic rest frame (Drell-Yan only)
     std::vector<Particle> particles;
 
-    // Resets every field. The particle list and channel string keep their allocated
-    // storage, so reusing one Event across the event loop does no heap allocation.
+    // Resets every field. The particle list keeps its allocated storage, so reusing one
+    // Event across the event loop does no heap allocation.
     void clear() {
         weight = 0;
-        channel.clear();
+        channel = {};
         x1 = x2 = scale = cosThetaStar = 0;
         particles.clear();
     }

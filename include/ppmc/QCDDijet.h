@@ -9,6 +9,7 @@
 #include "ppmc/PDF.h"
 #include "ppmc/Process.h"
 
+#include <string_view>
 #include <vector>
 
 namespace ppmc {
@@ -64,7 +65,7 @@ private:
     struct Channel {
         int in1, in2, out3, out4; // PDG ids: from beam 1, from beam 2, at y3, at y4
         int me;                   // which of the event's matrix elements applies
-        const char* label;
+        std::string_view label;   // the event's channel name, e.g. "qg -> qg"
     };
     const ToyPDF& pdf_;
     DijetConfig cfg_;
