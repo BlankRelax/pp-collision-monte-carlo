@@ -183,6 +183,18 @@ set_tests_properties(cli_show_event_dijet PROPERTIES
   PASS_REGULAR_EXPRESSION "${dijet_event_record}"
   FAIL_REGULAR_EXPRESSION "toy kT kick")
 
+# The README promises that a seed fixes the events, so that a run can be repeated, and no test
+# checked it end to end, nor that --seed changes anything: tests/check_reproducible.cmake runs
+# each process twice with one seed and once with another, and requires the printout (bar the
+# run time) and every CSV file to be byte-identical for the first pair and different for the
+# second.
+foreach(process dy dijet)
+  add_test(NAME cli_reproducible_${process}
+           COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -DPROCESS=${process}
+                   -DOUT=${CMAKE_CURRENT_BINARY_DIR}/reproducible_${process}
+                   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_reproducible.cmake)
+endforeach()
+
 # End-to-end smoke runs: each process generates 2,000 events and must get as far
 # as writing its CSV files into smoke_out/, which the CI workflow then feeds to
 # scripts/plot.py (.github/workflows/ci.yml).
