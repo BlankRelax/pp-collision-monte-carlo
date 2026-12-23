@@ -1,6 +1,8 @@
 #pragma once
 // A weighted 1D histogram that can print itself as text and save itself as CSV.
 
+#include <algorithm>
+#include <cmath>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -13,8 +15,19 @@ public:
     Histogram(std::string name, std::string xLabel, int nBins, double lo, double hi);
 
     // Adds weight w to the bin containing x (values outside [lo, hi), and NaN, are
-    // counted as underflow/overflow and do not appear in the plot).
-    void fill(double x, double w);
+    // counted as underflow/overflow and do not appear in the plot). Defined here so that it
+    // inlines into the analysis, which fills nine histograms per Drell-Yan event and five per
+    // dijet event: as a function of its own, the call cost about a third as much as the binning.
+    void fill(double x, double w) {
+        // A NaN would fail both range checks below, and converting it to an int is
+        // undefined behaviour (in practice a wild index), so count it as overflow.
+        if (std::isnan(x)) { over_ += w; return; }
+        if (x < lo_) { under_ += w; return; }
+        if (x >= hi_) { over_ += w; return; }
+        const int k = std::min(n_ - 1, static_cast<int>((x - lo_) / width_));
+        sumW_[k] += w;
+        sumW2_[k] += w * w;
+    }
     // Multiplies every bin by f (used to divide by the number of generated events).
     void scale(double f);
 

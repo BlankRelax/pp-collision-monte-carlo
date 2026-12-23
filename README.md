@@ -5,7 +5,7 @@ the Large Hadron Collider (LHC). It predicts **how often** a given kind of colli
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
 simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,100
-lines of code, excluding comments and blank lines (1,648 with them, plus 702 lines of
+lines of code, excluding comments and blank lines (1,650 with them, plus 702 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
