@@ -24,6 +24,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <type_traits>
 #include <vector>
@@ -293,7 +294,11 @@ int main(int argc, char** argv) {
     // Drell-Yan branch creates them: a dijet run ignores the mass window, which is then
     // not checked and need not even be a valid histogram range.
     std::optional<Histogram> forwardByMass, backwardByMass;
-    std::map<std::string, double> channelXsec;
+    // The cross section of each dijet subprocess, by its label. An event's label is a view of
+    // the generator's own string literal, so looking it up compares a few short strings, and
+    // with eight subprocesses a plain list is searched quicker than a map.
+    struct ChannelXsec { std::string_view channel; double sumW = 0; };
+    std::vector<ChannelXsec> channelXsec;
 
     if (opt.process == "dy") {
         process = std::make_unique<DrellYan>(pdf, DrellYanConfig{opt.sqrtS, opt.massMin, opt.massMax, opt.kT});
@@ -368,7 +373,10 @@ int main(int argc, char** argv) {
             plots[2].hist.fill(y1, w);
             plots[2].hist.fill(y2, w);
             plots[3].hist.fill(std::exp(std::abs(y1 - y2)), w);
-            channelXsec[ev.channel] += w;
+            auto it = std::find_if(channelXsec.begin(), channelXsec.end(),
+                                   [&](const ChannelXsec& c) { return c.channel == ev.channel; });
+            if (it == channelXsec.end()) it = channelXsec.insert(it, {ev.channel, 0});
+            it->sumW += w;
         };
     }
 
@@ -433,8 +441,8 @@ int main(int argc, char** argv) {
                   << sigma * 140e3 << " muon pairs, " << fid * 140e3 << " of them seen" << std::defaultfloat << "\n";
     } else if (!channelXsec.empty()) {
         std::cout << " Share of the cross section by subprocess:\n";
-        std::vector<std::pair<double, std::string>> sorted;
-        for (const auto& [name, w] : channelXsec) sorted.push_back({w * invN, name});
+        std::vector<std::pair<double, std::string_view>> sorted;
+        for (const ChannelXsec& c : channelXsec) sorted.push_back({c.sumW * invN, c.channel});
         std::sort(sorted.rbegin(), sorted.rend());
         for (const auto& [x, name] : sorted)
             std::cout << "     " << std::left << std::setw(20) << name << std::right << std::fixed

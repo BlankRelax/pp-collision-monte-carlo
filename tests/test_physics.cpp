@@ -417,7 +417,7 @@ static void testCrossSections() {
     double sideW[2] = {0, 0};  // weight of those events, for the printout
     for (long i = 0; i < nJets; ++i) {
         const double w = jets.generate(rng, ev);
-        byChannel[ev.channel].add(w);
+        byChannel[std::string(ev.channel)].add(w);
         if (ev.channel == "qg -> qg") {
             // The t <-> u swap for a gluon from beam 1 (QCDDijet.cpp) decides which way the
             // outgoing quark goes: t-channel gluon exchange keeps it nearer than the gluon
