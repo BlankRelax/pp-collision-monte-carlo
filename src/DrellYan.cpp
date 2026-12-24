@@ -44,7 +44,11 @@ Propagator propagator(double shat) {
     // Fixed-width Breit-Wigner, in units of the photon propagator. The PDG defines MZ and
     // GAMMA_Z through a Breit-Wigner with an s-dependent width; used in this fixed-width form
     // the pole sits GAMMA_Z^2 / (2 MZ) = 34 MeV higher, far below anything the toy resolves.
-    return {shat / std::complex<double>(shat - MZ * MZ, MZ * GAMMA_Z) / (s2 * c2),
+    // The division by the complex denominator d is written out as conj(d) / |d|^2: the
+    // library's complex division guards against overflow and underflow that no GeV-scale
+    // value comes near, in a call of some sixty instructions, once per event.
+    const std::complex<double> d(shat - MZ * MZ, MZ * GAMMA_Z);
+    return {shat / (s2 * c2 * std::norm(d)) * std::conj(d),
             PI * ALPHA_EM * ALPHA_EM / (8 * shat * N_COLORS)};
 }
 
