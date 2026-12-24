@@ -44,15 +44,23 @@ static_assert(UV_A == 0.5 && DV_A == 0.5, "the valence x^a is evaluated as sqrt(
 static_assert(SEA_A == G_A, "the sea and gluon x^a are evaluated once");
 static_assert(UV_B == 3 && DV_B == 4 && SEA_B == 8 && G_B == 5, "the (1 - x)^b are built by multiplication");
 
-ToyPDF::Set ToyPDF::xfAll(double x) const {
-    if (x <= 0 || x >= 1) return {0, 0, 0, 0};
+ToyPDF::Set ToyPDF::shapes(double x, double xSea) const {
     const double omx = 1 - x, omx2 = omx * omx, omx4 = omx2 * omx2;
-    const double sqrtX = std::sqrt(x);      // x^0.5
-    const double xSea = std::pow(x, SEA_A); // x^-0.3
+    const double sqrtX = std::sqrt(x); // x^0.5
     return {nUv_ * sqrtX * omx2 * omx,  // (1 - x)^3
             nDv_ * sqrtX * omx4,        // (1 - x)^4
             nSea_ * xSea * omx4 * omx4, // (1 - x)^8
             nG_ * xSea * omx4 * omx};   // (1 - x)^5
+}
+
+ToyPDF::Set ToyPDF::xfAll(double x) const {
+    if (x <= 0 || x >= 1) return {0, 0, 0, 0};
+    return shapes(x, std::pow(x, SEA_A)); // x^-0.3
+}
+
+ToyPDF::Set ToyPDF::xfAll(double x, double lnX) const {
+    if (x <= 0 || x >= 1) return {0, 0, 0, 0};
+    return shapes(x, std::exp(SEA_A * lnX)); // x^-0.3 = exp(-0.3 ln x)
 }
 
 double ToyPDF::xf(int id, double x) const { return xfAll(x).xf(id); }

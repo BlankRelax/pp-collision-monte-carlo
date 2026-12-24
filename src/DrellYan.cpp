@@ -136,11 +136,13 @@ double DrellYan::generate(Random& rng, Event& ev) {
 
     // 4) Sum over the ways to get a quark-antiquark pair: the quark can come from
     //    either proton. If it comes from proton 2 (moving along -z), the angle between
-    //    quark and mu- is pi - theta. Each beam's PDFs are evaluated once, as x f(x);
-    //    the common factor 1/(x1 x2) that turns them into f(x) goes into the weight.
-    //    The Z propagator is evaluated once per event and the amplitudes once per flavour
-    //    type (d and s share them).
-    const ToyPDF::Set pdf1 = pdf_.xfAll(x1), pdf2 = pdf_.xfAll(x2);
+    //    quark and mu- is pi - theta. Each beam's PDFs are evaluated once, as x f(x),
+    //    from x and its logarithm, which the mass and rapidity give for nothing:
+    //    ln x1 = ln sqrt(tau) + y = y - yMax and ln x2 = -y - yMax. The common factor
+    //    1/(x1 x2) that turns them into f(x) goes into the weight. The Z propagator is
+    //    evaluated once per event and the amplitudes once per flavour type (d and s
+    //    share them).
+    const ToyPDF::Set pdf1 = pdf_.xfAll(x1, y - yMax), pdf2 = pdf_.xfAll(x2, -y - yMax);
     const Propagator prop = propagator(m2);
     const Amplitudes upType = amplitudes(pdg::u, prop), downType = amplitudes(pdg::d, prop);
     struct Option { int id1, id2; double w; };

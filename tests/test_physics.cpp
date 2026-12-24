@@ -89,6 +89,17 @@ static void testPDF() {
     check(std::abs(sVal) < 1e-9, "proton has no net strangeness");
     check(close(momentum, 1.0, 1e-6), "partons carry 100% of the proton momentum (1e-6)");
     check(pdf.f(pdg::c, 0.1) == 0 && pdf.f(pdg::gluon, 1.0) == 0, "no charm, and nothing at x = 1");
+    // The Drell-Yan generator evaluates the PDFs from x and ln x, which it knows from the
+    // mass and rapidity it drew, so that the sea and gluon x^a cost an exp instead of a pow.
+    // The two forms must agree to rounding at every x, and vanish together at the ends.
+    bool sameForms = true;
+    for (double x : {1e-7, 1e-4, 0.01, 0.1, 0.5, 0.9, 0.999}) {
+        const ToyPDF::Set plain = pdf.xfAll(x), fromLog = pdf.xfAll(x, std::log(x));
+        for (int id : {1, 2, 3, -1, -2, -3, 21}) sameForms &= close(plain.xf(id), fromLog.xf(id), 1e-14);
+    }
+    const ToyPDF::Set edge = pdf.xfAll(1.0, 0.0);
+    check(sameForms && edge.uv == 0 && edge.dv == 0 && edge.sea == 0 && edge.g == 0,
+          "xfAll(x, ln x) agrees with xfAll(x) to 1e-14 and vanishes at x = 1 too");
 }
 
 static void testDrellYanPeak() {
