@@ -614,6 +614,15 @@ static void testHistogram() {
     h.fill(std::numeric_limits<double>::quiet_NaN(), 16);
     check(h.integral() == 3 && h.underflow() == 4 && h.overflow() == 24,
           "in-range, underflow, overflow and NaN values land in the right place");
+    // The upper edge is excluded, but a value just below it must land in the last bin even
+    // where the division by the bin width rounds up to the number of bins: for three bins
+    // over [0, 1), 0.9999999999999999 / 0.3333333333333333 is exactly 3 in floating point,
+    // an index one past the last bin unless fill() clamps it, and such values occur for
+    // about two binnings in three with a lower edge of 0.
+    Histogram thirds("thirds", "x", 3, 0, 1);
+    thirds.fill(std::nextafter(1.0, 0.0), 1);
+    check(thirds.integral() == 1 && thirds.value(2) > 0 && thirds.overflow() == 0,
+          "a value just below the upper edge lands in the last bin where the division rounds up to the bin count");
     // Neither an empty histogram nor one with an empty or upside-down range can be built:
     // either would divide by zero or bin everything as overflow.
     int rejected = 0;
