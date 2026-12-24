@@ -44,7 +44,11 @@ Propagator propagator(double shat) {
     // Fixed-width Breit-Wigner, in units of the photon propagator. The PDG defines MZ and
     // GAMMA_Z through a Breit-Wigner with an s-dependent width; used in this fixed-width form
     // the pole sits GAMMA_Z^2 / (2 MZ) = 34 MeV higher, far below anything the toy resolves.
-    return {shat / std::complex<double>(shat - MZ * MZ, MZ * GAMMA_Z) / (s2 * c2),
+    // The division by the complex denominator d is written out as conj(d) / |d|^2: the
+    // library's complex division guards against overflow and underflow that no GeV-scale
+    // value comes near, in a call of some sixty instructions, once per event.
+    const std::complex<double> d(shat - MZ * MZ, MZ * GAMMA_Z);
+    return {shat / (s2 * c2 * std::norm(d)) * std::conj(d),
             PI * ALPHA_EM * ALPHA_EM / (8 * shat * N_COLORS)};
 }
 
@@ -136,11 +140,13 @@ double DrellYan::generate(Random& rng, Event& ev) {
 
     // 4) Sum over the ways to get a quark-antiquark pair: the quark can come from
     //    either proton. If it comes from proton 2 (moving along -z), the angle between
-    //    quark and mu- is pi - theta. Each beam's PDFs are evaluated once, as x f(x);
-    //    the common factor 1/(x1 x2) that turns them into f(x) goes into the weight.
-    //    The Z propagator is evaluated once per event and the amplitudes once per flavour
-    //    type (d and s share them).
-    const ToyPDF::Set pdf1 = pdf_.xfAll(x1), pdf2 = pdf_.xfAll(x2);
+    //    quark and mu- is pi - theta. Each beam's PDFs are evaluated once, as x f(x),
+    //    from x and its logarithm, which the mass and rapidity give for nothing:
+    //    ln x1 = ln sqrt(tau) + y = y - yMax and ln x2 = -y - yMax. The common factor
+    //    1/(x1 x2) that turns them into f(x) goes into the weight. The Z propagator is
+    //    evaluated once per event and the amplitudes once per flavour type (d and s
+    //    share them).
+    const ToyPDF::Set pdf1 = pdf_.xfAll(x1, y - yMax), pdf2 = pdf_.xfAll(x2, -y - yMax);
     const Propagator prop = propagator(m2);
     const Amplitudes upType = amplitudes(pdg::u, prop), downType = amplitudes(pdg::d, prop);
     struct Option { int id1, id2; double w; };

@@ -195,6 +195,31 @@ foreach(process dy dijet)
                    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_reproducible.cmake)
 endforeach()
 
+# The numbers the README quotes must be the program's: the default run's results in section 5
+# (the cross section, the part a detector sees, the acceptance, A_FB and the Run 2 event
+# counts) and the toy columns of the comparison table in section 8 (66 < M < 116 GeV at 13
+# and 7 TeV, and the shares of the two leading dijet subprocesses). The seed fixes the events
+# on every platform and the physics agrees to rounding, so the printed digits agree
+# everywhere. The runs pass --quiet and --show 0, so no text histogram (whose title line
+# carries "[y = ") and no event record may appear: nothing else checked that either option
+# does anything.
+add_test(NAME cli_readme_default_dy COMMAND ppmc --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_readme_default_dy PROPERTIES
+  PASS_REGULAR_EXPRESSION "Total cross section     : 1\\.067 \\+- 0\\.0015 nb.* Seen by a detector      : 430 \\+- 1\\.5 pb .* Detector acceptance     : 40\\.3 \\+- 0\\.1 %.* A_FB = 0\\.0709 \\+- 0\\.0026.*: 1\\.493e\\+08 muon pairs, 6\\.020e\\+07 of them seen"
+  FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
+add_test(NAME cli_readme_atlas_window_13tev COMMAND ppmc --mmin 66 --mmax 116 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_readme_atlas_window_13tev PROPERTIES
+  PASS_REGULAR_EXPRESSION "Total cross section     : 1\\.052 \\+- 0\\.0015 nb.* Seen by a detector      : 426 \\+- 1\\.5 pb "
+  FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
+add_test(NAME cli_readme_atlas_window_7tev COMMAND ppmc --mmin 66 --mmax 116 --sqrts 7000 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_readme_atlas_window_7tev PROPERTIES
+  PASS_REGULAR_EXPRESSION "Total cross section     : 601\\.5 \\+- 0\\.88 pb"
+  FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
+add_test(NAME cli_readme_default_dijet COMMAND ppmc --process dijet --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_readme_default_dijet PROPERTIES
+  PASS_REGULAR_EXPRESSION "gg -> gg +54\\.1 %.*qg -> qg +38\\.0 %"
+  FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
+
 # End-to-end smoke runs: each process generates 2,000 events and must get as far
 # as writing its CSV files into smoke_out/, which the CI workflow then feeds to
 # scripts/plot.py (.github/workflows/ci.yml).

@@ -89,6 +89,17 @@ static void testPDF() {
     check(std::abs(sVal) < 1e-9, "proton has no net strangeness");
     check(close(momentum, 1.0, 1e-6), "partons carry 100% of the proton momentum (1e-6)");
     check(pdf.f(pdg::c, 0.1) == 0 && pdf.f(pdg::gluon, 1.0) == 0, "no charm, and nothing at x = 1");
+    // The Drell-Yan generator evaluates the PDFs from x and ln x, which it knows from the
+    // mass and rapidity it drew, so that the sea and gluon x^a cost an exp instead of a pow.
+    // The two forms must agree to rounding at every x, and vanish together at the ends.
+    bool sameForms = true;
+    for (double x : {1e-7, 1e-4, 0.01, 0.1, 0.5, 0.9, 0.999}) {
+        const ToyPDF::Set plain = pdf.xfAll(x), fromLog = pdf.xfAll(x, std::log(x));
+        for (int id : {1, 2, 3, -1, -2, -3, 21}) sameForms &= close(plain.xf(id), fromLog.xf(id), 1e-14);
+    }
+    const ToyPDF::Set edge = pdf.xfAll(1.0, 0.0);
+    check(sameForms && edge.uv == 0 && edge.dv == 0 && edge.sea == 0 && edge.g == 0,
+          "xfAll(x, ln x) agrees with xfAll(x) to 1e-14 and vanishes at x = 1 too");
 }
 
 static void testDrellYanPeak() {
@@ -177,7 +188,7 @@ static void testEvents() {
     DijetConfig jc;
     QCDDijet jets(pdf, jc);
 
-    bool dyOk = true, jetOk = true, massOk = true, angleOk = true;
+    bool dyOk = true, jetOk = true, massOk = true, angleOk = true, labelOk = true, recordOk = true;
     double sumDY = 0;
     const int n = 20000;
     for (int i = 0; i < n; ++i) {
@@ -189,6 +200,11 @@ static void testEvents() {
             const Vec4 muMinus = ev.particles[2].p, pair = muMinus + ev.particles[3].p;
             const double m = pair.m();
             massOk &= m > 60 - 1e-6 && m < 120 + 1e-6;
+            // The subprocess line of the printout names the flavour of the pair in the
+            // record ("d dbar -> ..." for a d or dbar from beam 1), which nothing else ties
+            // to it: the dijet labels are pinned by the cross section of each, these are not.
+            const int flavour = std::abs(ev.particles[0].id);
+            labelOk &= flavour >= pdg::d && flavour <= pdg::s && !ev.channel.empty() && ev.channel[0] == "?dus"[flavour];
             // Back in the muon pair's rest frame (with no kT kick the beams stay on the z
             // axis there), the mu- of the record must make the angle theta* of the matrix
             // element with the incoming quark: +z if beam 1 gave the quark, -z if beam 2 did.
@@ -202,12 +218,23 @@ static void testEvents() {
                        std::abs((ev.particles[0].id > 0 ? cosToZ : -cosToZ) - ev.cosThetaStar) < 1e-9;
         }
         Event ej;
-        if (jets.generate(rng, ej) > 0) jetOk &= close(ej.sumMomentum(-1), ej.sumMomentum(1), 1e-6 * 13000);
+        if (jets.generate(rng, ej) > 0) {
+            jetOk &= close(ej.sumMomentum(-1), ej.sumMomentum(1), 1e-6 * 13000);
+            // The fields the printout shows beside the particles: x1 and x2 are the momentum
+            // fractions of the partons from beam 1 (along +z) and beam 2, and the hard scale
+            // Q is the outgoing partons' pT. (The Drell-Yan record's are checked with the kick.)
+            const Vec4& in1 = ej.particles[0].p;
+            const Vec4& in2 = ej.particles[1].p;
+            recordOk &= in1.pz > 0 && in2.pz < 0 && close(in1.e, ej.x1 * 6500, 1e-9) && close(in2.e, ej.x2 * 6500, 1e-9) &&
+                        close(ej.scale, ej.particles[2].p.pT(), 1e-9) && close(ej.scale, ej.particles[3].p.pT(), 1e-9);
+        }
     }
     check(dyOk, "Drell-Yan: four-momentum conserved in every event");
     check(massOk, "Drell-Yan: dimuon mass inside the requested window");
     check(angleOk, "Drell-Yan: the record's mu- makes the generated angle theta* with the incoming quark");
+    check(labelOk, "Drell-Yan: the subprocess label names the flavour of the pair in the record");
     check(jetOk, "Dijets: four-momentum conserved in every event");
+    check(recordOk, "Dijets: x1, x2 and the hard scale of the record are the incoming fractions and the partons' pT");
     const double sigmaNb = sumDY / n / 1e3;
     std::cout << "    (toy sigma(pp -> Z -> mu mu, 60-120 GeV, 13 TeV) = " << sigmaNb << " nb; LHC measures ~1.9 nb)\n";
     check(sigmaNb > 0.5 && sigmaNb < 5, "Drell-Yan cross section has the right order of magnitude");
@@ -587,6 +614,15 @@ static void testHistogram() {
     h.fill(std::numeric_limits<double>::quiet_NaN(), 16);
     check(h.integral() == 3 && h.underflow() == 4 && h.overflow() == 24,
           "in-range, underflow, overflow and NaN values land in the right place");
+    // The upper edge is excluded, but a value just below it must land in the last bin even
+    // where the division by the bin width rounds up to the number of bins: for three bins
+    // over [0, 1), 0.9999999999999999 / 0.3333333333333333 is exactly 3 in floating point,
+    // an index one past the last bin unless fill() clamps it, and such values occur for
+    // about two binnings in three with a lower edge of 0.
+    Histogram thirds("thirds", "x", 3, 0, 1);
+    thirds.fill(std::nextafter(1.0, 0.0), 1);
+    check(thirds.integral() == 1 && thirds.value(2) > 0 && thirds.overflow() == 0,
+          "a value just below the upper edge lands in the last bin where the division rounds up to the bin count");
     // Neither an empty histogram nor one with an empty or upside-down range can be built:
     // either would divide by zero or bin everything as overflow.
     int rejected = 0;

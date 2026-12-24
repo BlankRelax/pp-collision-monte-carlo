@@ -48,6 +48,10 @@ public:
     // beam per event, and the shapes share their powers of x and (1 - x), so this
     // costs about as much as a single xf() call.
     Set xfAll(double x) const;
+    // The same for a caller that already knows ln x, as the Drell-Yan generator does from
+    // the mass and rapidity it drew: the sea and gluon x^a is then exp(a ln x), one exp
+    // instead of a pow, which costs twice as much. The two agree to rounding.
+    Set xfAll(double x, double lnX) const;
 
     // Number density f_i(x) for a PDG parton id; see Set::xf for the ids.
     double f(int id, double x) const;
@@ -65,6 +69,8 @@ public:
     double integrateMomentum(int id) const;
 
 private:
+    // The four shapes at x, given the sea and gluon x^a, which the two xfAll() work out.
+    Set shapes(double x, double xSea) const;
     double nUv_, nDv_, nSea_, nG_;
 };
 
