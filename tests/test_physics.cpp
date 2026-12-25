@@ -22,6 +22,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 
 using namespace ppmc;
@@ -188,7 +189,7 @@ static void testEvents() {
     DijetConfig jc;
     QCDDijet jets(pdf, jc);
 
-    bool dyOk = true, jetOk = true, massOk = true, angleOk = true, labelOk = true, recordOk = true;
+    bool dyOk = true, jetOk = true, massOk = true, angleOk = true, labelOk = true, recordOk = true, flavourOk = true, finalStateOk = true;
     double sumDY = 0;
     const int n = 20000;
     for (int i = 0; i < n; ++i) {
@@ -227,6 +228,38 @@ static void testEvents() {
             const Vec4& in2 = ej.particles[1].p;
             recordOk &= in1.pz > 0 && in2.pz < 0 && close(in1.e, ej.x1 * 6500, 1e-9) && close(in2.e, ej.x2 * 6500, 1e-9) &&
                         close(ej.scale, ej.particles[2].p.pT(), 1e-9) && close(ej.scale, ej.particles[3].p.pT(), 1e-9);
+            // QCD conserves each quark flavour (and with it the electric charge): the net
+            // number of d, u, s, c, b and t, quarks minus antiquarks, must be the same before
+            // and after. The incoming partons must be the toy proton's, d, u, s, their
+            // antiquarks and the gluon; and the outgoing ones those the subprocess label
+            // names, which only their cross sections pinned so far: a channel table that
+            // swapped the outgoing quark and gluon of qg -> qg, or let q qbar -> q' qbar'
+            // make the incoming flavour again, would have passed every test. Where the
+            // matrix element is not symmetric in t and u, which parton sits at y3 matters:
+            // in qg -> qg, qq' -> qq' and q qbar -> q qbar the t-channel pole is where the
+            // outgoing parton 3 follows the incoming parton 1 (or, in qg -> qg with the
+            // gluon from beam 1, where the quark follows the quark), so parton 3 must be the
+            // quark that came in, and parton 4 the other one.
+            const int id1 = ej.particles[0].id, id2 = ej.particles[1].id, id3 = ej.particles[2].id, id4 = ej.particles[3].id;
+            int net[7] = {}; // quarks minus antiquarks of each flavour, incoming minus outgoing
+            for (int id : {id1, id2}) if (id != pdg::gluon) net[std::abs(id)] += id > 0 ? 1 : -1;
+            for (int id : {id3, id4}) if (id != pdg::gluon) net[std::abs(id)] -= id > 0 ? 1 : -1;
+            for (int f = pdg::d; f <= 6; ++f) flavourOk &= net[f] == 0;
+            const auto fromProton = [](int id) { return id == pdg::gluon || (std::abs(id) >= pdg::d && std::abs(id) <= pdg::s); };
+            const auto producible = [&](int id) { return std::abs(id) >= pdg::d && std::abs(id) <= jc.nfFinal; };
+            const bool g1 = id1 == pdg::gluon, g2 = id2 == pdg::gluon;
+            const std::string_view label = ej.channel;
+            bool named;
+            if (label == "gg -> gg") named = g1 && g2 && id3 == pdg::gluon && id4 == pdg::gluon;
+            else if (label == "gg -> q qbar") named = g1 && g2 && producible(id3) && id4 == -id3;
+            else if (label == "qg -> qg") named = g1 != g2 && id3 == (g1 ? id2 : id1) && id4 == pdg::gluon;
+            else if (label == "qq -> qq") named = !g1 && id2 == id1 && id3 == id1 && id4 == id1;
+            else if (label == "qq' -> qq'") named = !g1 && !g2 && id2 != id1 && id2 != -id1 && id3 == id1 && id4 == id2;
+            else if (label == "q qbar -> q qbar") named = !g1 && id2 == -id1 && id3 == id1 && id4 == id2;
+            else if (label == "q qbar -> q' qbar'") named = !g1 && id2 == -id1 && producible(id3) && std::abs(id3) != std::abs(id1) && id4 == -id3;
+            else if (label == "q qbar -> gg") named = !g1 && id2 == -id1 && id3 == pdg::gluon && id4 == pdg::gluon;
+            else named = false; // a label that is none of the eight
+            finalStateOk &= fromProton(id1) && fromProton(id2) && named;
         }
     }
     check(dyOk, "Drell-Yan: four-momentum conserved in every event");
@@ -235,6 +268,8 @@ static void testEvents() {
     check(labelOk, "Drell-Yan: the subprocess label names the flavour of the pair in the record");
     check(jetOk, "Dijets: four-momentum conserved in every event");
     check(recordOk, "Dijets: x1, x2 and the hard scale of the record are the incoming fractions and the partons' pT");
+    check(flavourOk, "Dijets: quark flavour, and so electric charge, is conserved in every event");
+    check(finalStateOk, "Dijets: the partons come in from the toy proton and go out as the subprocess label names, parton 3 the one the t-channel pole follows");
     const double sigmaNb = sumDY / n / 1e3;
     std::cout << "    (toy sigma(pp -> Z -> mu mu, 60-120 GeV, 13 TeV) = " << sigmaNb << " nb; LHC measures ~1.9 nb)\n";
     check(sigmaNb > 0.5 && sigmaNb < 5, "Drell-Yan cross section has the right order of magnitude");
