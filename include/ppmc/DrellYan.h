@@ -19,6 +19,8 @@ struct DrellYanConfig {
 
 class DrellYan : public Process {
 public:
+    // Throws std::invalid_argument unless 0 < massMin < massMax < sqrtS and kTSigma >= 0:
+    // generate() would not fail on anything else, but return weights that mislead.
     DrellYan(const ToyPDF& pdf, DrellYanConfig cfg);
 
     std::string name() const override { return "Drell-Yan  pp -> gamma*/Z -> mu+ mu-"; }

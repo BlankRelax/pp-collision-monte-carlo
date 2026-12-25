@@ -77,6 +77,16 @@ constexpr PairKinds kPairKinds = pairKinds();
 QCDDijet::QCDDijet(const ToyPDF& pdf, DijetConfig cfg) : pdf_(pdf), cfg_(cfg) {
     if (cfg_.nfFinal < kMinNf || cfg_.nfFinal > kMaxNf)
         throw std::invalid_argument("nfFinal must be between 3 (the proton's own d, u and s) and 6");
+    // The command line refuses these naming its options; the class refuses them as well, for
+    // any other caller, because generate() would not fail on them but mislead: below
+    // MIN_PT_CUT alpha_s(pT) is not small, and below the Landau pole the one-loop formula is
+    // negative, which its square in the weight hides; with 2 pTMin at sqrt(s) or beyond the
+    // rapidity range below is NaN and every event has weight 0; and a negative yMax would draw
+    // the rapidities as if it were positive. The conditions are written so that a NaN fails
+    // them too.
+    if (!(cfg_.pTMin >= MIN_PT_CUT && 2 * cfg_.pTMin < cfg_.sqrtS && std::isfinite(cfg_.sqrtS)))
+        throw std::invalid_argument("pTMin must be at least 5 GeV (MIN_PT_CUT, below which alpha_s(pT) is not small) and less than sqrtS / 2");
+    if (!(cfg_.yMax > 0)) throw std::invalid_argument("yMax must be positive");
 
     // No parton comes out with more energy, pT cosh y, than one beam brings in, sqrt(s)/2
     // (x1 or x2 would exceed 1), so above pTMin none reaches |y| = acosh(sqrt(s) / (2 pTMin)).

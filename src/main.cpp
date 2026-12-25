@@ -282,7 +282,17 @@ int main(int argc, char** argv) {
     if (!makeOutputDir(opt.outDir)) return 1;
 
     Random rng(opt.seed);
+    // parseArgs() has checked the run options, so the generators accept them; should the two
+    // ever disagree, the generator's refusal is reported like any other error, not left to
+    // end the program with an uncaught exception.
     std::unique_ptr<Process> process;
+    try {
+        if (opt.process == "dy") process = std::make_unique<DrellYan>(pdf, DrellYanConfig{opt.sqrtS, opt.massMin, opt.massMax, opt.kT});
+        else process = std::make_unique<QCDDijet>(pdf, DijetConfig{opt.sqrtS, opt.pTMin, opt.yMax, 5});
+    } catch (const std::invalid_argument& e) {
+        std::cerr << e.what() << "\n";
+        return 1;
+    }
     std::vector<Plot> plots;
     std::function<void(const Event&)> analyse;
 
@@ -301,7 +311,6 @@ int main(int argc, char** argv) {
     std::vector<ChannelXsec> channelXsec;
 
     if (opt.process == "dy") {
-        process = std::make_unique<DrellYan>(pdf, DrellYanConfig{opt.sqrtS, opt.massMin, opt.massMax, opt.kT});
         forwardByMass.emplace("forward", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax);
         backwardByMass.emplace("backward", "M(mu+ mu-) [GeV]", 30, opt.massMin, opt.massMax);
         // A pair of mass M has |y| < ln(sqrt(s) / M), where x1 or x2 reaches 1, so the lightest
@@ -354,7 +363,6 @@ int main(int argc, char** argv) {
             }
         };
     } else {
-        process = std::make_unique<QCDDijet>(pdf, DijetConfig{opt.sqrtS, opt.pTMin, opt.yMax, 5});
         const double p = opt.pTMin;
         plots = {
             {"dijet_pt.csv", "dsigma/dpT [pb/GeV]", Histogram("Parton transverse momentum", "pT [GeV]", 35, p, 8 * p)},

@@ -287,6 +287,49 @@ static void testEvents() {
           "Drell-Yan: the kick is two independent Gaussians of width kT in px and py");
 }
 
+static void testConfigurations() {
+    std::cout << "Generator configuration\n";
+    ToyPDF pdf;
+    // The command line refuses these with a message naming the option; the generators must
+    // refuse them too, for any other caller, since each would otherwise run and mislead. A
+    // Drell-Yan window that is upside down, empty or at sqrt(s) gives every event weight 0, one
+    // from 0 misweights every event (its continuum sampling variable 1/M^2 is unbounded, so
+    // that channel drops out of the mixture density: 42 nb for 0-120 GeV), and a
+    // negative kick width turns the kick off. A dijet pT cut of 1 GeV gives 3 barn with
+    // an alpha_s of 0.34, one of 0.05 GeV, below the Landau pole, 6e21 pb with a negative
+    // alpha_s that the weight squares, one of half sqrt(s) every event weight 0, and a
+    // rapidity cut of -1 runs as if it were +1.
+    int refused = 0;
+    for (const DrellYanConfig& cfg : {DrellYanConfig{13000, 100, 50, 2}, DrellYanConfig{13000, 60, 60, 2}, DrellYanConfig{13000, 0, 120, 2},
+                                      DrellYanConfig{13000, 60, 13000, 2}, DrellYanConfig{0, 60, 120, 2}, DrellYanConfig{13000, 60, 120, -2}}) {
+        try {
+            DrellYan bad(pdf, cfg);
+        } catch (const std::invalid_argument&) {
+            ++refused;
+        }
+    }
+    check(refused == 6, "a Drell-Yan generator refuses a mass window that is upside down, empty, from 0 or at sqrt(s), and a negative kick width");
+    refused = 0;
+    for (const DijetConfig& cfg : {DijetConfig{13000, 4.99, 4.5, 5}, DijetConfig{13000, 0.05, 4.5, 5}, DijetConfig{13000, 6500, 4.5, 5},
+                                   DijetConfig{13000, 50, 0, 5}, DijetConfig{13000, 50, -1, 5}}) {
+        try {
+            QCDDijet bad(pdf, cfg);
+        } catch (const std::invalid_argument&) {
+            ++refused;
+        }
+    }
+    check(refused == 5, "a dijet generator refuses a pT cut below 5 GeV or of half sqrt(s), and a rapidity cut of 0 or less");
+    // The edges themselves are allowed: no kick, and the pT cut at the floor.
+    bool edges = true;
+    try {
+        DrellYan noKick(pdf, DrellYanConfig{13000, 60, 120, 0});
+        QCDDijet atFloor(pdf, DijetConfig{13000, QCDDijet::MIN_PT_CUT, 4.5, 5});
+    } catch (const std::invalid_argument&) {
+        edges = false;
+    }
+    check(edges, "a kick width of 0 and a pT cut of exactly 5 GeV are accepted");
+}
+
 // Compares a Monte Carlo cross section (the mean of n weights, from their sum and sum of
 // squares) with the value from direct integration, allowing 5 standard errors. The
 // error itself must be small (2% unless the channel is too rare for that), or the
@@ -731,6 +774,7 @@ int main() {
     testPDF();
     testDrellYanPeak();
     testEvents();
+    testConfigurations();
     testCrossSections();
     testQCD();
     std::cout << (failures ? "\nSOME TESTS FAILED\n" : "\nAll tests passed.\n");
