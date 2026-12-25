@@ -57,8 +57,12 @@ Python with `matplotlib` is optional (only used for PNG plots).
 git clone https://github.com/BlankRelax/pp-collision-monte-carlo.git
 cd pp-collision-monte-carlo
 cmake -S . -B build
-cmake --build build
+cmake --build build --config Release
 ```
+
+(`--config Release` matters to the Visual Studio and Xcode generators, which build Debug
+otherwise and keep each configuration in a folder of its own; the Makefile and Ninja
+generators build Release by default and ignore it.)
 
 ### …or build with a single compiler command
 
@@ -77,13 +81,17 @@ g++ -std=c++17 -O2 -Iinclude src/*.cpp -o ppmc
 ./build/ppmc --help                   # all options
 ```
 
-(On Windows the program is `build\ppmc.exe`; with Visual Studio it may be in `build\Release\`.)
+(On Windows the program is `build\ppmc.exe`, or `build\Release\ppmc.exe` when built with
+Visual Studio.)
 
 ### Run the self-tests
 
 ```bash
-cd build && ctest --output-on-failure      # or run ./build/test_physics directly
+cd build && ctest --output-on-failure -C Release      # or run ./build/test_physics directly
 ```
+
+(`-C Release` names the configuration for Visual Studio and Xcode, which otherwise report
+every test as not run; the other generators ignore it.)
 
 ### Make PNG plots (optional)
 
@@ -222,8 +230,10 @@ The normalisations `N` are not free. They are fixed by facts about the proton:
 | ∫ (d − d̄) dx = 1 | …and 1 net down quark | 1.0000 |
 | Σ ∫ x f(x) dx = 1 | all partons together carry 100 % of the momentum | 1.0000 |
 
-The result: valence quarks carry ~31 % of the momentum, the sea ~21 %, gluons ~48 %,
-close to what real PDF fits find at the energies relevant here.
+The result: valence quarks carry ~31 % of the momentum, the sea ~21 % (3.5 % for each of
+its six distributions, the sea parts of u and d, ū, d̄, s and s̄; the `u` and `d` rows of the
+printout hold valence and sea together) and gluons ~48 %, close to what real PDF fits find
+at the energies relevant here.
 
 ### Step 2a — Drell–Yan: `q q̄ → γ*/Z → μ⁻ μ⁺` ([`src/DrellYan.cpp`](src/DrellYan.cpp))
 
