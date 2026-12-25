@@ -5,7 +5,7 @@ the Large Hadron Collider (LHC). It predicts **how often** a given kind of colli
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
 simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,100
-lines of code, excluding comments and blank lines (1,670 with them, plus 738 lines of
+lines of code, excluding comments and blank lines (1,704 with them, plus 817 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
@@ -57,8 +57,12 @@ Python with `matplotlib` is optional (only used for PNG plots).
 git clone https://github.com/BlankRelax/pp-collision-monte-carlo.git
 cd pp-collision-monte-carlo
 cmake -S . -B build
-cmake --build build
+cmake --build build --config Release
 ```
+
+(`--config Release` matters to the Visual Studio and Xcode generators, which build Debug
+otherwise and keep each configuration in a folder of its own; the Makefile and Ninja
+generators build Release by default and ignore it.)
 
 ### …or build with a single compiler command
 
@@ -77,13 +81,17 @@ g++ -std=c++17 -O2 -Iinclude src/*.cpp -o ppmc
 ./build/ppmc --help                   # all options
 ```
 
-(On Windows the program is `build\ppmc.exe`; with Visual Studio it may be in `build\Release\`.)
+(On Windows the program is `build\ppmc.exe`, or `build\Release\ppmc.exe` when built with
+Visual Studio.)
 
 ### Run the self-tests
 
 ```bash
-cd build && ctest --output-on-failure      # or run ./build/test_physics directly
+cd build && ctest --output-on-failure -C Release      # or run ./build/test_physics directly
 ```
+
+(`-C Release` names the configuration for Visual Studio and Xcode, which otherwise report
+every test as not run; the other generators ignore it.)
 
 ### Make PNG plots (optional)
 
@@ -222,8 +230,10 @@ The normalisations `N` are not free. They are fixed by facts about the proton:
 | ∫ (d − d̄) dx = 1 | …and 1 net down quark | 1.0000 |
 | Σ ∫ x f(x) dx = 1 | all partons together carry 100 % of the momentum | 1.0000 |
 
-The result: valence quarks carry ~31 % of the momentum, the sea ~21 %, gluons ~48 %,
-close to what real PDF fits find at the energies relevant here.
+The result: valence quarks carry ~31 % of the momentum, the sea ~21 % (3.5 % for each of
+its six distributions, the sea parts of u and d, ū, d̄, s and s̄; the `u` and `d` rows of the
+printout hold valence and sea together) and gluons ~48 %, close to what real PDF fits find
+at the energies relevant here.
 
 ### Step 2a — Drell–Yan: `q q̄ → γ*/Z → μ⁻ μ⁺` ([`src/DrellYan.cpp`](src/DrellYan.cpp))
 
@@ -501,9 +511,10 @@ known independently of it:
 | Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ(Z→qq̄, one colour) Γ(Z→μμ) / (N_c M_Z² Γ_Z²) to 1 %, for an up-type and a down-type quark (the only place the d-quark Z couplings are checked). With the colour-summed width Γ(Z→qq̄) = N_c Γ(one colour) the denominator would carry N_c² |
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
 | Asymmetry | Above the Z peak the μ⁻ prefers the quark direction, and the whole angular distribution dσ̂/d cos θ for uū and dd̄ → μ⁺μ⁻ matches the PDG's γ + Z + interference formula, which is written with vector and axial couplings instead of helicity amplitudes (*Review of Particle Physics* 2026, Electroweak Model review, eqs. 10.47–10.49, at tree level), to 10⁻¹² at seven masses from 40 to 200 GeV. This pins the size of the asymmetry and its swing through the Z peak, which the peak and QED checks cannot see |
-| Conservation | Four-momentum is conserved in every generated event; seen from the muon pair's rest frame, the record's μ⁻ makes the generated angle θ* with the incoming quark; the subprocess label of a Drell–Yan event names the flavour of the pair in its record, and a dijet event's x₁, x₂ and hard scale Q, which the printout shows, are the incoming momentum fractions and the partons' pT; a reused event record is fully reset |
+| Conservation | Four-momentum is conserved in every generated event; seen from the muon pair's rest frame, the record's μ⁻ makes the generated angle θ* with the incoming quark; the subprocess label of a Drell–Yan event names the flavour of the pair in its record, and a dijet event's x₁, x₂ and hard scale Q, which the printout shows, are the incoming momentum fractions and the partons' pT; every dijet event conserves quark flavour, and so electric charge, its incoming partons are the toy proton's (d, u, s, their antiquarks and the gluon) and its outgoing partons are the ones its subprocess label names: two gluons for gg → gg and q q̄ → gg, a quark and its antiquark of one of the five flavours for gg → q q̄ and of another flavour than came in for q q̄ → q' q̄', the incoming quark and a gluon for qg → qg, and the incoming quarks themselves for qq → qq, qq' → qq' and q q̄ → q q̄, with the parton that the t-channel pole of the matrix element follows (the quark in qg → qg, parton 1 in qq' → qq' and q q̄ → q q̄) in slot 3 of the record, whose rapidity is y₃ in the matrix element; the labels were pinned only by their cross sections before, which a swapped quark and gluon or a pair of the wrong flavour would leave unchanged; a reused event record is fully reset |
 | Toy kT kick | The checks above run without it; with the default `--kt 2` the muon pair still has the generated mass and rapidity in every event, and its px and py average 0 with variance kT² each and no correlation. A kick along a fixed diagonal (kx = ky), one of the wrong width, or a boost that tilts the pair's rapidity would otherwise go unnoticed |
 | Cross sections | The average event weight matches a direct grid integration of the same formulas, done in different variables (Drell–Yan from 60 to 120 GeV, and from 20 to 200 GeV, where the masses below 60 GeV, mostly photon exchange, make 40 % of the rate and the error must also be below 1 %, which a Breit–Wigner alone does not manage; dijets, each of the eight subprocesses on its own, with its sum over flavours written out in the test rather than taken from the generator), and so does the forward-backward asymmetry of the generated Drell–Yan events. This checks every Jacobian and phase-space factor, the identical-parton factors of ½ in gg → gg, qq → qq and q q̄ → gg, the five flavours gg → q q̄ can make, and the sign of cos θ* when the quark comes from beam 2, which A_FB depends on but the cross section does not. The dijet generator sums the flavour channels of a pair of partons as a multiple of one matrix element, which is only right for 3 to 6 produced flavours, so it refuses 2 and 7 and runs with 3 and 6 |
+| Generator configuration | Built directly, as the tests build them, the generators refuse what the command line refuses before any event is generated: a Drell–Yan generator a mass window that is upside down, empty, starting at 0 or reaching √s, and a negative kick width; a dijet generator a pT cut below 5 GeV or of half √s or more, and a rapidity cut of 0 or less; a kick width of 0 and a pT cut of exactly 5 GeV are accepted. None of the refused settings would fail on its own: each would run and mislead, with every event of weight 0 (an upside-down window, a cut at half √s), every event misweighted (a window from 0, whose continuum sampling variable 1/M² is unbounded, gives 42 nb; a pT cut of 1 GeV gives 3 b with α_s = 0.34, and one below the Landau pole 6 × 10²¹ pb with a negative α_s that the weight squares), or a negative rapidity cut applied as if it were positive |
 | Dijet rapidity range | At 1960 GeV no parton above 50 GeV gets beyond \|y\| = 3.67, inside the cut \|y\| < 4.5, so the rapidities are drawn only up to there: the gg → gg cross section still matches the grid over all of \|y\| < 4.5, partons still come out beyond \|y\| = 3.6, and two thirds of the points land inside the phase space (47 % when the whole cut range was drawn) |
 | Running α_s | α_s(M_Z) = 0.118 and decreases with energy |
 | Matrix elements | All eight 2 → 2 formulas give the exact fractions worked out by hand from Ellis–Stirling–Webber Table 7.1 at two (ŝ, t̂, û) points (e.g. gg → gg = 243/8 at 90°), so a wrong coefficient, colour factor or sign anywhere fails |

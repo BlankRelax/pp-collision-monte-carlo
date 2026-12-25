@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <complex>
+#include <stdexcept>
 
 namespace ppmc {
 
@@ -89,6 +90,16 @@ double dSigmaFrom(const Amplitudes& a, double cosTheta) {
 } // namespace
 
 DrellYan::DrellYan(const ToyPDF& pdf, DrellYanConfig cfg) : pdf_(pdf), cfg_(cfg) {
+    // The command line refuses these naming its options; the class refuses them as well, for
+    // any other caller, because generate() would not fail on them but mislead: a window that
+    // is upside down, empty or at sqrt(s) and beyond gives every event weight 0, one that
+    // starts at 0 misweights every event (its continuum sampling variable 1/M^2 is then
+    // unbounded and that channel drops out of the mixture density), and a negative kick width
+    // turns the kick off. The conditions are written so that a NaN fails them too.
+    if (!(cfg_.massMin > 0 && cfg_.massMin < cfg_.massMax && cfg_.massMax < cfg_.sqrtS && std::isfinite(cfg_.sqrtS)))
+        throw std::invalid_argument("the Drell-Yan mass window needs 0 < massMin < massMax < sqrtS");
+    if (!(cfg_.kTSigma >= 0)) throw std::invalid_argument("kTSigma must not be negative (0 turns the kick off)");
+
     // The ends of the two mass sampling variables, rho and 1/M^2 (see generate), follow
     // from the mass window alone, so they are worked out here once rather than for every
     // event. 1/M^2 runs downwards: invM2Min_ belongs to massMin and is the larger.

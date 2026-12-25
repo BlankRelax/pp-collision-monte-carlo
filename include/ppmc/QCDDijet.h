@@ -24,6 +24,9 @@ struct DijetConfig {
 
 class QCDDijet : public Process {
 public:
+    // Throws std::invalid_argument unless MIN_PT_CUT <= pTMin < sqrtS / 2, yMax > 0 and
+    // 3 <= nfFinal <= 6: generate() would not fail on anything else, but return weights
+    // that mislead.
     QCDDijet(const ToyPDF& pdf, DijetConfig cfg);
 
     std::string name() const override { return "QCD dijets  pp -> 2 partons"; }
@@ -32,7 +35,7 @@ public:
     // One-loop running strong coupling alpha_s(Q). It diverges at the Landau pole,
     // Lambda = MZ exp(-1/(2 b0 alpha_s(MZ))) = 0.09 GeV for nf = 5, and is not a small
     // coupling anywhere near it, so the pT cut must not go below MIN_PT_CUT, where
-    // alpha_s = 0.20 (the program refuses a lower --ptmin).
+    // alpha_s = 0.20 (the constructor refuses a lower pTMin, the program a lower --ptmin).
     static constexpr double MIN_PT_CUT = 5.0; // GeV
     static double alphaS(double q);
 

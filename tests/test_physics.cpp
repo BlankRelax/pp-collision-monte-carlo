@@ -22,6 +22,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 
 using namespace ppmc;
@@ -188,7 +189,7 @@ static void testEvents() {
     DijetConfig jc;
     QCDDijet jets(pdf, jc);
 
-    bool dyOk = true, jetOk = true, massOk = true, angleOk = true, labelOk = true, recordOk = true;
+    bool dyOk = true, jetOk = true, massOk = true, angleOk = true, labelOk = true, recordOk = true, flavourOk = true, finalStateOk = true;
     double sumDY = 0;
     const int n = 20000;
     for (int i = 0; i < n; ++i) {
@@ -227,6 +228,38 @@ static void testEvents() {
             const Vec4& in2 = ej.particles[1].p;
             recordOk &= in1.pz > 0 && in2.pz < 0 && close(in1.e, ej.x1 * 6500, 1e-9) && close(in2.e, ej.x2 * 6500, 1e-9) &&
                         close(ej.scale, ej.particles[2].p.pT(), 1e-9) && close(ej.scale, ej.particles[3].p.pT(), 1e-9);
+            // QCD conserves each quark flavour (and with it the electric charge): the net
+            // number of d, u, s, c, b and t, quarks minus antiquarks, must be the same before
+            // and after. The incoming partons must be the toy proton's, d, u, s, their
+            // antiquarks and the gluon; and the outgoing ones those the subprocess label
+            // names, which only their cross sections pinned so far: a channel table that
+            // swapped the outgoing quark and gluon of qg -> qg, or let q qbar -> q' qbar'
+            // make the incoming flavour again, would have passed every test. Where the
+            // matrix element is not symmetric in t and u, which parton sits at y3 matters:
+            // in qg -> qg, qq' -> qq' and q qbar -> q qbar the t-channel pole is where the
+            // outgoing parton 3 follows the incoming parton 1 (or, in qg -> qg with the
+            // gluon from beam 1, where the quark follows the quark), so parton 3 must be the
+            // quark that came in, and parton 4 the other one.
+            const int id1 = ej.particles[0].id, id2 = ej.particles[1].id, id3 = ej.particles[2].id, id4 = ej.particles[3].id;
+            int net[7] = {}; // quarks minus antiquarks of each flavour, incoming minus outgoing
+            for (int id : {id1, id2}) if (id != pdg::gluon) net[std::abs(id)] += id > 0 ? 1 : -1;
+            for (int id : {id3, id4}) if (id != pdg::gluon) net[std::abs(id)] -= id > 0 ? 1 : -1;
+            for (int f = pdg::d; f <= 6; ++f) flavourOk &= net[f] == 0;
+            const auto fromProton = [](int id) { return id == pdg::gluon || (std::abs(id) >= pdg::d && std::abs(id) <= pdg::s); };
+            const auto producible = [&](int id) { return std::abs(id) >= pdg::d && std::abs(id) <= jc.nfFinal; };
+            const bool g1 = id1 == pdg::gluon, g2 = id2 == pdg::gluon;
+            const std::string_view label = ej.channel;
+            bool named;
+            if (label == "gg -> gg") named = g1 && g2 && id3 == pdg::gluon && id4 == pdg::gluon;
+            else if (label == "gg -> q qbar") named = g1 && g2 && producible(id3) && id4 == -id3;
+            else if (label == "qg -> qg") named = g1 != g2 && id3 == (g1 ? id2 : id1) && id4 == pdg::gluon;
+            else if (label == "qq -> qq") named = !g1 && id2 == id1 && id3 == id1 && id4 == id1;
+            else if (label == "qq' -> qq'") named = !g1 && !g2 && id2 != id1 && id2 != -id1 && id3 == id1 && id4 == id2;
+            else if (label == "q qbar -> q qbar") named = !g1 && id2 == -id1 && id3 == id1 && id4 == id2;
+            else if (label == "q qbar -> q' qbar'") named = !g1 && id2 == -id1 && producible(id3) && std::abs(id3) != std::abs(id1) && id4 == -id3;
+            else if (label == "q qbar -> gg") named = !g1 && id2 == -id1 && id3 == pdg::gluon && id4 == pdg::gluon;
+            else named = false; // a label that is none of the eight
+            finalStateOk &= fromProton(id1) && fromProton(id2) && named;
         }
     }
     check(dyOk, "Drell-Yan: four-momentum conserved in every event");
@@ -235,6 +268,8 @@ static void testEvents() {
     check(labelOk, "Drell-Yan: the subprocess label names the flavour of the pair in the record");
     check(jetOk, "Dijets: four-momentum conserved in every event");
     check(recordOk, "Dijets: x1, x2 and the hard scale of the record are the incoming fractions and the partons' pT");
+    check(flavourOk, "Dijets: quark flavour, and so electric charge, is conserved in every event");
+    check(finalStateOk, "Dijets: the partons come in from the toy proton and go out as the subprocess label names, parton 3 the one the t-channel pole follows");
     const double sigmaNb = sumDY / n / 1e3;
     std::cout << "    (toy sigma(pp -> Z -> mu mu, 60-120 GeV, 13 TeV) = " << sigmaNb << " nb; LHC measures ~1.9 nb)\n";
     check(sigmaNb > 0.5 && sigmaNb < 5, "Drell-Yan cross section has the right order of magnitude");
@@ -285,6 +320,49 @@ static void testEvents() {
               std::abs(sxx / nk - kT2) < 5 * kT2 * std::sqrt(2 / nk) && std::abs(syy / nk - kT2) < 5 * kT2 * std::sqrt(2 / nk) &&
               std::abs(sxy / nk) < 5 * kT2 / std::sqrt(nk),
           "Drell-Yan: the kick is two independent Gaussians of width kT in px and py");
+}
+
+static void testConfigurations() {
+    std::cout << "Generator configuration\n";
+    ToyPDF pdf;
+    // The command line refuses these with a message naming the option; the generators must
+    // refuse them too, for any other caller, since each would otherwise run and mislead. A
+    // Drell-Yan window that is upside down, empty or at sqrt(s) gives every event weight 0, one
+    // from 0 misweights every event (its continuum sampling variable 1/M^2 is unbounded, so
+    // that channel drops out of the mixture density: 42 nb for 0-120 GeV), and a
+    // negative kick width turns the kick off. A dijet pT cut of 1 GeV gives 3 barn with
+    // an alpha_s of 0.34, one of 0.05 GeV, below the Landau pole, 6e21 pb with a negative
+    // alpha_s that the weight squares, one of half sqrt(s) every event weight 0, and a
+    // rapidity cut of -1 runs as if it were +1.
+    int refused = 0;
+    for (const DrellYanConfig& cfg : {DrellYanConfig{13000, 100, 50, 2}, DrellYanConfig{13000, 60, 60, 2}, DrellYanConfig{13000, 0, 120, 2},
+                                      DrellYanConfig{13000, 60, 13000, 2}, DrellYanConfig{0, 60, 120, 2}, DrellYanConfig{13000, 60, 120, -2}}) {
+        try {
+            DrellYan bad(pdf, cfg);
+        } catch (const std::invalid_argument&) {
+            ++refused;
+        }
+    }
+    check(refused == 6, "a Drell-Yan generator refuses a mass window that is upside down, empty, from 0 or at sqrt(s), and a negative kick width");
+    refused = 0;
+    for (const DijetConfig& cfg : {DijetConfig{13000, 4.99, 4.5, 5}, DijetConfig{13000, 0.05, 4.5, 5}, DijetConfig{13000, 6500, 4.5, 5},
+                                   DijetConfig{13000, 50, 0, 5}, DijetConfig{13000, 50, -1, 5}}) {
+        try {
+            QCDDijet bad(pdf, cfg);
+        } catch (const std::invalid_argument&) {
+            ++refused;
+        }
+    }
+    check(refused == 5, "a dijet generator refuses a pT cut below 5 GeV or of half sqrt(s), and a rapidity cut of 0 or less");
+    // The edges themselves are allowed: no kick, and the pT cut at the floor.
+    bool edges = true;
+    try {
+        DrellYan noKick(pdf, DrellYanConfig{13000, 60, 120, 0});
+        QCDDijet atFloor(pdf, DijetConfig{13000, QCDDijet::MIN_PT_CUT, 4.5, 5});
+    } catch (const std::invalid_argument&) {
+        edges = false;
+    }
+    check(edges, "a kick width of 0 and a pT cut of exactly 5 GeV are accepted");
 }
 
 // Compares a Monte Carlo cross section (the mean of n weights, from their sum and sum of
@@ -731,6 +809,7 @@ int main() {
     testPDF();
     testDrellYanPeak();
     testEvents();
+    testConfigurations();
     testCrossSections();
     testQCD();
     std::cout << (failures ? "\nSOME TESTS FAILED\n" : "\nAll tests passed.\n");
