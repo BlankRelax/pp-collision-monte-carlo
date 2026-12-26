@@ -158,6 +158,15 @@ set_tests_properties(cli_no_event_in_phase_space PROPERTIES
 add_test(NAME cli_dy_rapidity_range COMMAND ppmc --mmin 4 --mmax 12 --events 1e3 --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_dy_rapidity_range PROPERTIES PASS_REGULAR_EXPRESSION " -9\\.00 \\| ")
 
+# The ranges of all the Drell-Yan plots, as section 6 of the README promises them (the muon pT
+# plot to M_max/2 + 5K and at least 75 GeV, the pT(mu mu) plot to 5K and at least 5 GeV, the
+# rapidity plot to its kinematic limit and at least 6, the muon eta plot 2 more), are read back
+# from the CSV files by tests/check_histogram_ranges.cmake: for a wide window with a strong kick,
+# and for the default window without one, where every range sits at its floor.
+add_test(NAME cli_histogram_ranges
+         COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/histogram_ranges
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_histogram_ranges.cmake)
+
 # The event printout (--show) runs in no other test: they all pass --show 0 or stop before the
 # first event. The first event of each process must come out as section 5 of the README shows
 # it, line by line: the subprocess, the weight line, the column header, the two incoming
