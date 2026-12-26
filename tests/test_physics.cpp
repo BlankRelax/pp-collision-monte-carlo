@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <iterator>
 #include <limits>
@@ -48,6 +49,21 @@ static double simpson(F f, double a, double b, int n) {
     double sum = f(a) + f(b);
     for (int k = 1; k < n; ++k) sum += (k % 2 ? 4 : 2) * f(a + k * h);
     return sum * h / 3;
+}
+
+// Prints 2/3 to a fresh stream, runs `print` on the stream and prints 2/3 again: true if the
+// second comes out as the first did, i.e. if `print` handed the stream back with the formatting
+// it found (a printer that leaves its own notation or precision behind changes what the caller
+// prints next).
+template <typename F>
+static bool printsAlikeAround(F print) {
+    std::ostringstream os;
+    os << 2.0 / 3;
+    const std::string before = os.str();
+    print(os);
+    const std::string::size_type mark = os.str().size();
+    os << 2.0 / 3;
+    return os.str().substr(mark) == before;
 }
 
 static void testLorentz() {
@@ -101,6 +117,10 @@ static void testPDF() {
     const ToyPDF::Set edge = pdf.xfAll(1.0, 0.0);
     check(sameForms && edge.uv == 0 && edge.dv == 0 && edge.sea == 0 && edge.g == 0,
           "xfAll(x, ln x) agrees with xfAll(x) to 1e-14 and vanishes at x = 1 too");
+    // The sum-rule table is printed in fixed notation at four decimals; a number the caller
+    // prints after it must come out as before (it came out as 0.6667 instead of 0.666667).
+    check(printsAlikeAround([&](std::ostream& os) { pdf.printSumRules(os); }),
+          "printSumRules() hands the stream back with the formatting it came with");
 }
 
 static void testDrellYanPeak() {
@@ -800,6 +820,18 @@ static void testHistogram() {
               "       0.00 | " + std::string(24, ' ') + "|" + std::string(8, '#') + std::string(17, ' ') + " 3.333e-01\n" +
               "       1.00 | " + std::string(24, '#') + "|" + std::string(25, ' ') + " -1.000e+00\n" + rule + "  x = x\n",
           "with a negative bin the zero line runs down the middle and the bars grow to either side of it");
+    // The rows set fixed and scientific notation at their own precisions and left alignment for
+    // the bars, so the chart must not depend on what the stream arrives with (the first row's
+    // edge came out left-aligned on a left-aligned stream), and a number the caller prints after
+    // it must come out as before (it came out with three significant digits).
+    std::ostringstream leftAligned;
+    leftAligned << std::left << std::scientific << std::setprecision(1);
+    density.printASCII(leftAligned, "dsigma/dx [pb]");
+    check(leftAligned.str() == printed(density, "dsigma/dx [pb]"),
+          "printASCII() draws the same chart whatever notation, precision and alignment the stream arrives with");
+    check(printsAlikeAround([&](std::ostream& os) { density.printASCII(os, "dsigma/dx [pb]"); }) &&
+              printsAlikeAround([&](std::ostream& os) { a.printASCII(os, "A_FB"); }),
+          "printASCII() hands the stream back with the formatting it came with");
 }
 
 int main() {

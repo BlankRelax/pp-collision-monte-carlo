@@ -133,9 +133,14 @@ set_tests_properties(cli_ymax_zero PROPERTIES
 # script runs the program and checks both (tests/check_help.cmake).
 add_test(NAME cli_help COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_help.cmake)
 set_tests_properties(cli_events_exponent PROPERTIES PASS_REGULAR_EXPRESSION "Events  : 1000 ")
+# --check-pdf must print the sum rules and momentum fractions section 4 of the README quotes, to the
+# four decimals shown: 2 net up quarks, 1 net down quark, no net strangeness and 100 % of the
+# momentum, the u and d rows (valence and sea together) at 25.7 % and 12.6 %, 3.5 % for each of ubar,
+# dbar, s and sbar and 47.7 % for the gluon. The integrals are fixed by the shape constants, and
+# the physics test checks them to 1e-6, so the digits are the same on every platform.
 add_test(NAME cli_check_pdf_only COMMAND ppmc --check-pdf --mmin 200)
 set_tests_properties(cli_check_pdf_only PROPERTIES
-  PASS_REGULAR_EXPRESSION "PDF sum rules"
+  PASS_REGULAR_EXPRESSION "PDF sum rules.*\\(u - ubar\\) dx = 2\\.0000 .*\\(d - dbar\\) dx = 1\\.0000 .*\\(s - sbar\\) dx = 0\\.0000 .* u : 0\\.2572.* d : 0\\.1259.* ubar : 0\\.0350.* dbar : 0\\.0350.* s : 0\\.0350.* sbar : 0\\.0350.* g : 0\\.4769.* total : 1\\.0000 "
   FAIL_REGULAR_EXPRESSION "need 0 <")
 add_test(NAME cli_ignored_option COMMAND ppmc --process dijet --kt 5 --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_ignored_option PROPERTIES
@@ -157,6 +162,15 @@ set_tests_properties(cli_no_event_in_phase_space PROPERTIES
 # |y| = ln(sqrt(s) / M) = 8.09 for 4 GeV at 13 TeV, rounded up to 9, not stop at the default 6.
 add_test(NAME cli_dy_rapidity_range COMMAND ppmc --mmin 4 --mmax 12 --events 1e3 --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_dy_rapidity_range PROPERTIES PASS_REGULAR_EXPRESSION " -9\\.00 \\| ")
+
+# The ranges of all the Drell-Yan plots, as section 6 of the README promises them (the muon pT
+# plot to M_max/2 + 5K and at least 75 GeV, the pT(mu mu) plot to 5K and at least 5 GeV, the
+# rapidity plot to its kinematic limit and at least 6, the muon eta plot 2 more), are read back
+# from the CSV files by tests/check_histogram_ranges.cmake: for a wide window with a strong kick,
+# and for the default window without one, where every range sits at its floor.
+add_test(NAME cli_histogram_ranges
+         COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/histogram_ranges
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_histogram_ranges.cmake)
 
 # The event printout (--show) runs in no other test: they all pass --show 0 or stop before the
 # first event. The first event of each process must come out as section 5 of the README shows

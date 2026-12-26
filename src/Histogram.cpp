@@ -79,6 +79,13 @@ void Histogram::writeCSV(const std::string& path, const std::string& yLabel) con
 }
 
 void Histogram::printASCII(std::ostream& os, const std::string& yLabel, int width) const {
+    // The rows set fixed and scientific notation at precisions of their own and left alignment
+    // for the bars, so the chart comes out the same whatever the stream arrives with, and the
+    // stream is handed back with its formatting as it came: what the caller prints after the
+    // chart must come out as it did before.
+    const std::ios_base::fmtflags flags = os.flags();
+    const std::streamsize precision = os.precision();
+    os << std::right;
     double maxAbs = 0;
     bool anyNegative = false;
     for (int k = 0; k < n_; ++k) {
@@ -105,7 +112,8 @@ void Histogram::printASCII(std::ostream& os, const std::string& yLabel, int widt
            << std::left << std::setw(width) << bar << std::right << " "
            << std::scientific << std::setprecision(3) << val << "\n";
     }
-    os << std::defaultfloat;
+    os.flags(flags);
+    os.precision(precision);
     os << "  " << std::string(width + 30, '-') << "\n";
     os << "  x = " << xLabel_ << "\n";
 }
