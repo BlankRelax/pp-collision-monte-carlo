@@ -133,9 +133,14 @@ set_tests_properties(cli_ymax_zero PROPERTIES
 # script runs the program and checks both (tests/check_help.cmake).
 add_test(NAME cli_help COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_help.cmake)
 set_tests_properties(cli_events_exponent PROPERTIES PASS_REGULAR_EXPRESSION "Events  : 1000 ")
+# --check-pdf must print the sum rules and momentum fractions section 4 of the README quotes, to the
+# four decimals shown: 2 net up quarks, 1 net down quark, no net strangeness and 100 % of the
+# momentum, the u and d rows (valence and sea together) at 25.7 % and 12.6 %, 3.5 % for each of ubar,
+# dbar, s and sbar and 47.7 % for the gluon. The integrals are fixed by the shape constants, and
+# the physics test checks them to 1e-6, so the digits are the same on every platform.
 add_test(NAME cli_check_pdf_only COMMAND ppmc --check-pdf --mmin 200)
 set_tests_properties(cli_check_pdf_only PROPERTIES
-  PASS_REGULAR_EXPRESSION "PDF sum rules"
+  PASS_REGULAR_EXPRESSION "PDF sum rules.*\\(u - ubar\\) dx = 2\\.0000 .*\\(d - dbar\\) dx = 1\\.0000 .*\\(s - sbar\\) dx = 0\\.0000 .* u : 0\\.2572.* d : 0\\.1259.* ubar : 0\\.0350.* dbar : 0\\.0350.* s : 0\\.0350.* sbar : 0\\.0350.* g : 0\\.4769.* total : 1\\.0000 "
   FAIL_REGULAR_EXPRESSION "need 0 <")
 add_test(NAME cli_ignored_option COMMAND ppmc --process dijet --kt 5 --events 1e3 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_ignored_option PROPERTIES
