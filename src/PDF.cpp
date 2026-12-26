@@ -102,6 +102,10 @@ void ToyPDF::printSumRules(std::ostream& os) const {
     const int ids[] = {pdg::u, pdg::d, -pdg::u, -pdg::d, pdg::s, -pdg::s, pdg::gluon};
     const char* names[] = {"u", "d", "ubar", "dbar", "s", "sbar", "g"};
 
+    // Fixed notation at four decimals for the table; the stream is handed back with its
+    // formatting as it came.
+    const std::ios_base::fmtflags flags = os.flags();
+    const std::streamsize precision = os.precision();
     os << std::fixed << std::setprecision(4);
     os << "Toy proton PDF sum rules (numerical integration)\n";
     os << "  integral (u - ubar) dx = " << integrateValence(pdg::u) << "   (expected 2)\n";
@@ -115,6 +119,8 @@ void ToyPDF::printSumRules(std::ostream& os) const {
         os << "    " << std::setw(5) << names[i] << " : " << m << "\n";
     }
     os << "    total : " << total << "   (expected 1)\n";
+    os.flags(flags);
+    os.precision(precision);
 }
 
 } // namespace ppmc
