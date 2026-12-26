@@ -2,7 +2,10 @@
 # with another, and requires that the same seed gives the same results byte for byte, the printout
 # (bar the run time) and every CSV file, and that the other seed changes every one of them. The
 # README promises that a seed fixes the events, and nothing else checks it end to end, nor that
-# --seed is used at all. The program's path comes in as -DPPMC=<path>, the process as
+# --seed is used at all. The CSV files must also be exactly the ones section 5 of the README
+# names for the process, seven for Drell-Yan and four for dijets, which nothing else pins: the
+# other tests look only at the printout, and the plotting step of the CI workflow counts the
+# PNGs without naming them. The program's path comes in as -DPPMC=<path>, the process as
 # -DPROCESS=<dy|dijet>, and the runs write under -DOUT=<dir>, which is cleared first.
 if(NOT PPMC OR NOT PROCESS OR NOT OUT)
   message(FATAL_ERROR "usage: cmake -DPPMC=<ppmc> -DPROCESS=<dy|dijet> -DOUT=<dir> -P check_reproducible.cmake")
@@ -26,10 +29,19 @@ run_ppmc(7 "${OUT}/seed7")
 run_ppmc(7 "${OUT}/seed7_again")
 run_ppmc(8 "${OUT}/seed8")
 
+# The run must have written the printout and exactly the CSV files the README names, no more.
+if(PROCESS STREQUAL "dy")
+  set(expected dy_mass dy_rapidity dy_ptZ dy_muon_pt dy_muon_eta dy_costheta dy_afb_mass)
+else()
+  set(expected dijet_pt dijet_mass dijet_rapidity dijet_chi)
+endif()
+list(TRANSFORM expected APPEND .csv)
+list(APPEND expected stdout.txt)
+list(SORT expected)
 file(GLOB files RELATIVE "${OUT}/seed7" "${OUT}/seed7/*")
-list(LENGTH files count)
-if(count LESS 5) # the printout and at least the four dijet histograms
-  message(FATAL_ERROR "expected the printout and the CSV files in ${OUT}/seed7, found: ${files}")
+list(SORT files)
+if(NOT files STREQUAL expected)
+  message(FATAL_ERROR "expected ppmc --process ${PROCESS} to write ${expected} in ${OUT}/seed7, found: ${files}")
 endif()
 foreach(file ${files})
   execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files "${OUT}/seed7/${file}" "${OUT}/seed7_again/${file}"
