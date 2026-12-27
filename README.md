@@ -480,7 +480,8 @@ tests/
 scripts/
   plot.py       CSV -> PNG plots
 .github/workflows/
-  ci.yml        GitHub Actions: build, self-tests and a plot smoke run on Linux, macOS and Windows
+  ci.yml        GitHub Actions: build, self-tests and a plot smoke run on Linux, macOS and Windows,
+                and the build and self-tests again under the sanitizers on Linux
 ```
 
 The heart of the program is the event loop in `main.cpp`. Everything else exists to
@@ -533,7 +534,10 @@ known independently of it:
 Every push and pull request also runs all of this on GitHub Actions
 (`.github/workflows/ci.yml`) on Linux, macOS and Windows: a CMake build with compiler
 warnings treated as errors (GCC, Clang and MSVC alike), `ctest`, and then `scripts/plot.py`
-on the smoke runs' CSV files, which must produce all eleven PNGs.
+on the smoke runs' CSV files, which must produce all eleven PNGs. On Linux it then builds and
+runs `ctest` once more under AddressSanitizer and UBSan, which stop the run at the first
+out-of-bounds access, use after free or undefined operation, whether or not the numbers came
+out right.
 
 **Comparison with real LHC measurements.** The Drell–Yan rows use the experiments' own
 definitions. A *total* cross section counts every muon pair in the mass window, whichever
