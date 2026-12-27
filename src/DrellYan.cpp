@@ -192,20 +192,20 @@ double DrellYan::generate(Random& rng, Event& ev) {
     const Vec4 muPlusRest(m / 2, -muMinusRest.px, -muMinusRest.py, -muMinusRest.pz);
 
     // ...then boosted to the lab, where the dimuon system has rapidity y and a small
-    // transverse momentum from the toy kT kick (a stand-in for initial-state radiation).
+    // transverse momentum from the toy kT kick (a stand-in for initial-state radiation). The
+    // boost is written with the pair's four-momentum and mass, not its velocity, which saves
+    // a square root and five divisions per event.
     const double kx = cfg_.kTSigma > 0 ? rng.gauss(0, cfg_.kTSigma) : 0;
     const double ky = cfg_.kTSigma > 0 ? rng.gauss(0, cfg_.kTSigma) : 0;
     const double mT = std::sqrt(m2 + kx * kx + ky * ky);
     // E = mT cosh y and pz = mT sinh y, written out through the one exponential.
     const Vec4 dimuon(mT * 0.5 * (ey + 1 / ey), kx, ky, mT * 0.5 * (ey - 1 / ey));
-    double bx, by, bz;
-    dimuon.betaVector(bx, by, bz);
 
     const double halfSqrtS = cfg_.sqrtS / 2;
     ev.particles.push_back({chosen->id1, -1, Vec4(x1 * halfSqrtS, 0, 0, x1 * halfSqrtS)});
     ev.particles.push_back({chosen->id2, -1, Vec4(x2 * halfSqrtS, 0, 0, -x2 * halfSqrtS)});
-    ev.particles.push_back({pdg::muon, 1, muMinusRest.boosted(bx, by, bz)});
-    ev.particles.push_back({-pdg::muon, 1, muPlusRest.boosted(bx, by, bz)});
+    ev.particles.push_back({pdg::muon, 1, muMinusRest.boostedBy(dimuon, m)});
+    ev.particles.push_back({-pdg::muon, 1, muPlusRest.boostedBy(dimuon, m)});
 
     ev.weight = weight;
     ev.channel = std::abs(chosen->id1) == pdg::u ? "u ubar -> gamma*/Z -> mu mu"

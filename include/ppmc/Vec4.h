@@ -34,6 +34,18 @@ struct Vec4 {
     // Velocity of a frame in which this four-vector is at rest.
     void betaVector(double& bx, double& by, double& bz) const { bx = px / e; by = py / e; bz = pz / e; }
 
+    // Returns this vector as seen by an observer for whom a system at rest in the original
+    // frame has four-momentum p and mass m (> 0): the boost by the system's velocity p/E,
+    // written through E, p and m so that it costs two divisions and no square root. The
+    // generators carry decay products from the rest frame of the decaying system to the lab
+    // with it. The caller supplies the mass, which it knows exactly where sqrt(E^2 - |p|^2)
+    // would lose digits for a fast system.
+    Vec4 boostedBy(const Vec4& p, double m) const {
+        const double pp = p.px * px + p.py * py + p.pz * pz;
+        const double a = (pp / (p.e + m) + e) / m;
+        return {(p.e * e + pp) / m, px + a * p.px, py + a * p.py, pz + a * p.pz};
+    }
+
     // Returns this vector as seen by an observer for whom the original frame moves
     // with velocity (bx, by, bz).
     Vec4 boosted(double bx, double by, double bz) const {

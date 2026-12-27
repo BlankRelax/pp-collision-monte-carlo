@@ -5,7 +5,7 @@ the Large Hadron Collider (LHC). It predicts **how often** a given kind of colli
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
 simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,100
-lines of code, excluding comments and blank lines (1,718 with them, plus 849 lines of
+lines of code, excluding comments and blank lines (1,730 with them, plus 861 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
@@ -49,7 +49,8 @@ make a lighter pair.
 ## 1. Quick start
 
 **You need:** a C++17 compiler (GCC 9+, Clang 9+, or MSVC 2019+). CMake is optional.
-Python with `matplotlib` is optional (only used for PNG plots).
+Python is optional (one self-test uses it when it is there), and so is `matplotlib` (only
+used for PNG plots).
 
 ### Build with CMake
 
@@ -430,8 +431,8 @@ in the directory.
 | `--help` | | Print the options and exit |
 | `--mmin`, `--mmax` | 60, 120 | Drell–Yan: muon-pair mass window in GeV, at or above twice the muon mass (2m_μ ≈ 0.2113 GeV: no lighter pair of muons exists); the muon pT histogram spans 0 to M_max/2 + 5K, where K is `--kt` (at least 0–75 GeV), and the pair's rapidity histogram reaches its kinematic limit ±ln(√s/M_min), rounded up (at least ±6; the muon η histogram 2 more) |
 | `--kt K` | 2 | Drell–Yan: width of the toy sideways kick in GeV (0 = off); the pT(μμ) histogram spans 0–5K (at least 0–5 GeV) |
-| `--ptmin P` | 50 | Dijets: minimum parton pT in GeV; at least 5, below which α_s(pT) is no longer small |
-| `--ymax Y` | 4.5 | Dijets: maximum \|rapidity\| of each parton |
+| `--ptmin P` | 50 | Dijets: minimum parton pT in GeV; at least 5, below which α_s(pT) is no longer small; the parton pT histogram spans P to 8P and the dijet mass histogram 2P (the lightest pair two partons above the cut can make) to 20P |
+| `--ymax Y` | 4.5 | Dijets: maximum \|rapidity\| of each parton; the parton rapidity histogram spans ±Y (the χ histogram always 1–30) |
 
 An option that belongs to the other process is ignored with a warning (so a forgotten
 `--process dijet` does not go unnoticed), a missing or malformed value is an error, and
@@ -472,12 +473,15 @@ tests/
   check_reproducible.cmake   Runs each process for ctest with one seed twice and another once: the same
                      seed must give the same printout and CSV files byte for byte, another seed different
                      ones, and the files must be exactly the ones section 5 names
-  check_histogram_ranges.cmake   Runs Drell-Yan for ctest with two option sets and reads the ranges of the
-                     plots back from the CSV files: they must be the ones section 6 promises
+  check_histogram_ranges.cmake   Runs Drell-Yan for ctest with two option sets, and dijets with one, and reads
+                     the ranges of the plots back from the CSV files: they must be the ones section 6 promises
+  check_normalisation.py   Runs each process for ctest (when Python is there) and integrates the CSV
+                     histograms: each must come to the cross section the printout reports
 scripts/
   plot.py       CSV -> PNG plots
 .github/workflows/
-  ci.yml        GitHub Actions: build, self-tests and a plot smoke run on Linux, macOS and Windows
+  ci.yml        GitHub Actions: build, self-tests and a plot smoke run on Linux, macOS and Windows,
+                and the build and self-tests again under the sanitizers on Linux
 ```
 
 The heart of the program is the event loop in `main.cpp`. Everything else exists to
@@ -509,7 +513,7 @@ known independently of it:
 |---|---|
 | Random numbers | Same seed gives the same stream, built only from the standard-defined Mersenne Twister output (so it is identical across compilers); uniforms in [0, 1); Gaussians with mean 0, variance 1, the two of each Box–Muller pair uncorrelated |
 | Histograms | Values land in the right bin, underflow or overflow; NaN is counted as overflow instead of corrupting memory; a value just below the upper edge lands in the last bin even where the division by the bin width rounds up to the number of bins (an index past the last bin otherwise: 0.9999999999999999 / 0.3333333333333333 is exactly 3); a bin shows its weights summed and divided by the number of events and the bin width, with the error √(Σw²) treated the same way, as the CSV files promise (values or errors off by the bin width, or errors scaled like the weights instead of their squares, would otherwise reach every plot unnoticed); the bin-by-bin asymmetry of two histograms and its error match a hand calculation; the CSV file written for each has the layout section 5 describes, three `#` lines, the header and one row per bin with those values and errors, an asymmetry's as plain numbers, and a file that cannot be opened is reported; the bar chart drawn in the terminal has one row per bin with its lower edge, a bar of `#` in proportion to the largest value and the value itself, and with a negative bin a zero line down the middle of the bar field with the bars growing to either side of it; the chart comes out the same whatever notation, precision and alignment the stream arrives with, and hands the stream back with them unchanged, as does the printout of the PDF sum rules (both left their own behind, so a number printed after them came out with three or four digits) |
-| Lorentz kinematics | Boosts preserve mass, are reversible, and shift rapidity additively; pT, η, rapidity and mass match a hand calculation for a momentum (3, 4, 12) with energy 13 (massless: η = y = ln 5) and 15 (η = ln 5, y = ln 3). The detector cut and four of the plots depend on pT and η, and nothing else checks them: a pT made of px and pz, or an η taken from \|p\| instead of pT, roughly doubles the fiducial cross section |
+| Lorentz kinematics | Boosts preserve mass, are reversible, and shift rapidity additively; the boost by a system's four-momentum and mass, with which the generators carry decay products to the lab, is the boost by its velocity and carries the system's own rest vector (m, 0, 0, 0) to its momentum; pT, η, rapidity and mass match a hand calculation for a momentum (3, 4, 12) with energy 13 (massless: η = y = ln 5) and 15 (η = ln 5, y = ln 3). The detector cut and four of the plots depend on pT and η, and nothing else checks them: a pT made of px and pz, or an η taken from \|p\| instead of pT, roughly doubles the fiducial cross section |
 | PDF sum rules | 2 net up quarks, 1 net down quark, no net strangeness and 100 % of the momentum, each to 10⁻⁶. The valence differences u − ū and d − d̄ are integrated as differences: on their own the sea and gluon number densities grow like x^(a−1) with a < 0 and have no finite integral. The form the Drell–Yan generator uses, from x and ln x, agrees with the plain one to 10⁻¹⁴ |
 | Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ(Z→qq̄, one colour) Γ(Z→μμ) / (N_c M_Z² Γ_Z²) to 1 %, for an up-type and a down-type quark (the only place the d-quark Z couplings are checked). With the colour-summed width Γ(Z→qq̄) = N_c Γ(one colour) the denominator would carry N_c² |
 | QED limit | Far below the Z it reduces to the pure-photon result 4πα²Q_q²/(3N_c ŝ) |
@@ -523,13 +527,17 @@ known independently of it:
 | Matrix elements | All eight 2 → 2 formulas give the exact fractions worked out by hand from Ellis–Stirling–Webber Table 7.1 at two (ŝ, t̂, û) points (e.g. gg → gg = 243/8 at 90°), so a wrong coefficient, colour factor or sign anywhere fails |
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
 | Beam assignment | In qg → qg the outgoing quark comes out on the side of the beam it came from (t-channel gluon exchange). This is the only visible effect of the t̂ ↔ û swap for a gluon from beam 1, which leaves the cross section unchanged |
-| Command line | A `--ptmin` below 5 GeV, a `--mmin` below twice the muon mass, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options and prints the sum rules and momentum fractions of section 4 to the digits shown there (2.0000, 1.0000, 0.0000 and 1.0000; 25.7 % and 12.6 % for u and d, 3.5 % for each of the four sea rows, 47.7 % for the gluon); an option of the other process draws a warning and is otherwise ignored (a dijet run with an upside-down mass window still runs); a `--seed` with a minus sign (which the library's parser would otherwise wrap to 2⁶⁴ − 1 in silence), an `--events` that is not a whole number, one beyond 2⁶³ or one of 0, a misspelt option and an unknown process are refused as well, and so are a `--sqrts` of 0, a Drell–Yan mass window that is upside down or reaches `--sqrts`, a negative `--kt`, a `--ptmin` of half `--sqrts` and a `--ymax` of 0; `--help` prints the usage, naming every option, and exits with 0; `--show` prints the first event of each process as section 5 shows it, line by line, with the remark about the toy kT kick for Drell–Yan and none for dijets, whose momentum balances exactly; a dijet run just above threshold, where no event lands inside the phase space, says so instead of printing the weight efficiency as nan; the dimuon rapidity plot of a 4–12 GeV window reaches its kinematic limit, \|y\| = 8.1, instead of stopping at ±6, and the ranges of all the Drell–Yan plots, read back from the CSV files, are the ones section 6 promises: for a 20–200 GeV window with `--kt 4` the muon pT plot reaches 120 GeV (M_max/2 + 5K), the pT(μμ) plot 20 GeV (5K), the rapidity plot ±7 (ln(√s/M_min) = 6.5, rounded up) and the muon η plot ±9, and with the default window and `--kt 0` each sits at its floor, 75 GeV, 5 GeV, ±6 and ±8; a second run of either process with the same seed prints the same events and results and writes byte-identical CSV files, and another seed changes every one of them (the promise of the `--seed` row of section 6, which nothing else checked end to end, nor that `--seed` is read at all), and the files are exactly the seven and the four that section 5 names (the other tests read only the printout, and the plot step of the CI workflow counts the PNGs without naming them); the default run prints the results section 5 shows, digit for digit, and the 66–116 GeV runs at 13 and 7 TeV and the default dijet run give the toy columns of the table below, so the numbers this README quotes are the program's and not a stale copy, and in all four `--quiet` and `--show 0` keep the text histograms and the event records out of the printout, which nothing else checked |
+| Command line | A `--ptmin` below 5 GeV, a `--mmin` below twice the muon mass, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options and prints the sum rules and momentum fractions of section 4 to the digits shown there (2.0000, 1.0000, 0.0000 and 1.0000; 25.7 % and 12.6 % for u and d, 3.5 % for each of the four sea rows, 47.7 % for the gluon); an option of the other process draws a warning and is otherwise ignored (a dijet run with an upside-down mass window still runs); a `--seed` with a minus sign (which the library's parser would otherwise wrap to 2⁶⁴ − 1 in silence), an `--events` that is not a whole number, one beyond 2⁶³ or one of 0, a misspelt option and an unknown process are refused as well, and so are a `--sqrts` of 0, a Drell–Yan mass window that is upside down or reaches `--sqrts`, a negative `--kt`, a `--ptmin` of half `--sqrts` and a `--ymax` of 0; `--help` prints the usage, naming every option, and exits with 0; `--show` prints the first event of each process as section 5 shows it, line by line, with the remark about the toy kT kick for Drell–Yan and none for dijets, whose momentum balances exactly; a dijet run just above threshold, where no event lands inside the phase space, says so instead of printing the weight efficiency as nan; the dimuon rapidity plot of a 4–12 GeV window reaches its kinematic limit, \|y\| = 8.1, instead of stopping at ±6, and the ranges of all the Drell–Yan plots, read back from the CSV files, are the ones section 6 promises: for a 20–200 GeV window with `--kt 4` the muon pT plot reaches 120 GeV (M_max/2 + 5K), the pT(μμ) plot 20 GeV (5K), the rapidity plot ±7 (ln(√s/M_min) = 6.5, rounded up) and the muon η plot ±9, and with the default window and `--kt 0` each sits at its floor, 75 GeV, 5 GeV, ±6 and ±8, and the dijet plots follow the cuts, for `--ptmin 100 --ymax 3` the parton pT plot 100–800 GeV, the mass plot 200–2,000 GeV, the rapidity plot ±3 and the χ plot 1–30; a second run of either process with the same seed prints the same events and results and writes byte-identical CSV files, and another seed changes every one of them (the promise of the `--seed` row of section 6, which nothing else checked end to end, nor that `--seed` is read at all), and the files are exactly the seven and the four that section 5 names (the other tests read only the printout, and the plot step of the CI workflow counts the PNGs without naming them); the default run prints the results section 5 shows, digit for digit, and the 66–116 GeV runs at 13 and 7 TeV and the default dijet run give the toy columns of the table below, so the numbers this README quotes are the program's and not a stale copy, and in all four `--quiet` and `--show 0` keep the text histograms and the event records out of the printout, which nothing else checked |
+| CSV files | For 2,000 events of each process, every plot whose range holds all the events integrates (Σ value × bin width) to the total cross section the printout reports, to the four digits printed: the Drell–Yan mass, rapidity, pT(μμ) and cos θ* plots, twice it for the muon pT plot, which takes both muons, and twice it for the dijet rapidity plot, which takes both partons; and every bin of the asymmetry file lies within ±1. The histogram tests check a bin's value against Σw/(N × width) on its own; nothing read the files a run writes against the cross section it prints, so a histogram scaled by N twice or not at all, or filled once instead of once per muon, would have reached every plot unnoticed. This test needs Python and is left out of `ctest` without it |
 | Smoke runs | Each process generates 2,000 events end to end and writes its CSV files into `build/smoke_out/` |
 
 Every push and pull request also runs all of this on GitHub Actions
 (`.github/workflows/ci.yml`) on Linux, macOS and Windows: a CMake build with compiler
 warnings treated as errors (GCC, Clang and MSVC alike), `ctest`, and then `scripts/plot.py`
-on the smoke runs' CSV files, which must produce all eleven PNGs.
+on the smoke runs' CSV files, which must produce all eleven PNGs. On Linux it then builds and
+runs `ctest` once more under AddressSanitizer and UBSan, which stop the run at the first
+out-of-bounds access, use after free or undefined operation, whether or not the numbers came
+out right.
 
 **Comparison with real LHC measurements.** The Drell–Yan rows use the experiments' own
 definitions. A *total* cross section counts every muon pair in the mass window, whichever

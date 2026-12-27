@@ -167,7 +167,9 @@ set_tests_properties(cli_dy_rapidity_range PROPERTIES PASS_REGULAR_EXPRESSION " 
 # plot to M_max/2 + 5K and at least 75 GeV, the pT(mu mu) plot to 5K and at least 5 GeV, the
 # rapidity plot to its kinematic limit and at least 6, the muon eta plot 2 more), are read back
 # from the CSV files by tests/check_histogram_ranges.cmake: for a wide window with a strong kick,
-# and for the default window without one, where every range sits at its floor.
+# and for the default window without one, where every range sits at its floor. The dijet plots
+# follow the cuts (the parton pT plot from --ptmin to 8 times it, the mass plot from 2 to 20 times
+# it, the rapidity plot to +-ymax, chi from 1 to 30), checked at --ptmin 100 --ymax 3.
 add_test(NAME cli_histogram_ranges
          COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/histogram_ranges
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_histogram_ranges.cmake)
@@ -233,6 +235,22 @@ add_test(NAME cli_readme_default_dijet COMMAND ppmc --process dijet --quiet --sh
 set_tests_properties(cli_readme_default_dijet PROPERTIES
   PASS_REGULAR_EXPRESSION "gg -> gg +54\\.1 %.*qg -> qg +38\\.0 %"
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
+
+# The CSV values themselves, which no test read before: tests/check_normalisation.py runs 2,000
+# events of each process and requires that every plot whose range holds all the events integrates
+# (sum of value x bin width) to the cross section the printout reports, to the four digits printed,
+# twice it where both muons or both partons are entered, and that the asymmetry file stays within
+# +-1. A histogram scaled by N twice or not at all, or filled once instead of once per muon, would
+# otherwise reach every plot unnoticed. The script needs Python, which the CI workflow installs for
+# the plots; without it the test is left out, with a note.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+  add_test(NAME cli_csv_normalisation
+           COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_normalisation.py
+                   $<TARGET_FILE:ppmc> ${CMAKE_CURRENT_BINARY_DIR}/normalisation)
+else()
+  message(STATUS "Python was not found: the cli_csv_normalisation test is left out")
+endif()
 
 # End-to-end smoke runs: each process generates 2,000 events and must get as far
 # as writing its CSV files into smoke_out/, which the CI workflow then feeds to
