@@ -49,7 +49,8 @@ make a lighter pair.
 ## 1. Quick start
 
 **You need:** a C++17 compiler (GCC 9+, Clang 9+, or MSVC 2019+). CMake is optional.
-Python with `matplotlib` is optional (only used for PNG plots).
+Python is optional (one self-test uses it when it is there), and so is `matplotlib` (only
+used for PNG plots).
 
 ### Build with CMake
 
@@ -474,6 +475,8 @@ tests/
                      ones, and the files must be exactly the ones section 5 names
   check_histogram_ranges.cmake   Runs Drell-Yan for ctest with two option sets and reads the ranges of the
                      plots back from the CSV files: they must be the ones section 6 promises
+  check_normalisation.py   Runs each process for ctest (when Python is there) and integrates the CSV
+                     histograms: each must come to the cross section the printout reports
 scripts/
   plot.py       CSV -> PNG plots
 .github/workflows/
@@ -524,6 +527,7 @@ known independently of it:
 | Symmetry | gg→gg and qq→qq are symmetric under t̂ ↔ û (identical particles) |
 | Beam assignment | In qg → qg the outgoing quark comes out on the side of the beam it came from (t-channel gluon exchange). This is the only visible effect of the t̂ ↔ û swap for a gluon from beam 1, which leaves the cross section unchanged |
 | Command line | A `--ptmin` below 5 GeV, a `--mmin` below twice the muon mass, a negative `--show`, a missing option value or an unusable `--out` are refused before any event is generated; `--events 1e3` is accepted; `--check-pdf` runs without the run options and prints the sum rules and momentum fractions of section 4 to the digits shown there (2.0000, 1.0000, 0.0000 and 1.0000; 25.7 % and 12.6 % for u and d, 3.5 % for each of the four sea rows, 47.7 % for the gluon); an option of the other process draws a warning and is otherwise ignored (a dijet run with an upside-down mass window still runs); a `--seed` with a minus sign (which the library's parser would otherwise wrap to 2⁶⁴ − 1 in silence), an `--events` that is not a whole number, one beyond 2⁶³ or one of 0, a misspelt option and an unknown process are refused as well, and so are a `--sqrts` of 0, a Drell–Yan mass window that is upside down or reaches `--sqrts`, a negative `--kt`, a `--ptmin` of half `--sqrts` and a `--ymax` of 0; `--help` prints the usage, naming every option, and exits with 0; `--show` prints the first event of each process as section 5 shows it, line by line, with the remark about the toy kT kick for Drell–Yan and none for dijets, whose momentum balances exactly; a dijet run just above threshold, where no event lands inside the phase space, says so instead of printing the weight efficiency as nan; the dimuon rapidity plot of a 4–12 GeV window reaches its kinematic limit, \|y\| = 8.1, instead of stopping at ±6, and the ranges of all the Drell–Yan plots, read back from the CSV files, are the ones section 6 promises: for a 20–200 GeV window with `--kt 4` the muon pT plot reaches 120 GeV (M_max/2 + 5K), the pT(μμ) plot 20 GeV (5K), the rapidity plot ±7 (ln(√s/M_min) = 6.5, rounded up) and the muon η plot ±9, and with the default window and `--kt 0` each sits at its floor, 75 GeV, 5 GeV, ±6 and ±8; a second run of either process with the same seed prints the same events and results and writes byte-identical CSV files, and another seed changes every one of them (the promise of the `--seed` row of section 6, which nothing else checked end to end, nor that `--seed` is read at all), and the files are exactly the seven and the four that section 5 names (the other tests read only the printout, and the plot step of the CI workflow counts the PNGs without naming them); the default run prints the results section 5 shows, digit for digit, and the 66–116 GeV runs at 13 and 7 TeV and the default dijet run give the toy columns of the table below, so the numbers this README quotes are the program's and not a stale copy, and in all four `--quiet` and `--show 0` keep the text histograms and the event records out of the printout, which nothing else checked |
+| CSV files | For 2,000 events of each process, every plot whose range holds all the events integrates (Σ value × bin width) to the total cross section the printout reports, to the four digits printed: the Drell–Yan mass, rapidity, pT(μμ) and cos θ* plots, twice it for the muon pT plot, which takes both muons, and twice it for the dijet rapidity plot, which takes both partons; and every bin of the asymmetry file lies within ±1. The histogram tests check a bin's value against Σw/(N × width) on its own; nothing read the files a run writes against the cross section it prints, so a histogram scaled by N twice or not at all, or filled once instead of once per muon, would have reached every plot unnoticed. This test needs Python and is left out of `ctest` without it |
 | Smoke runs | Each process generates 2,000 events end to end and writes its CSV files into `build/smoke_out/` |
 
 Every push and pull request also runs all of this on GitHub Actions

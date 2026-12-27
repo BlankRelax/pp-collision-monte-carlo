@@ -234,6 +234,22 @@ set_tests_properties(cli_readme_default_dijet PROPERTIES
   PASS_REGULAR_EXPRESSION "gg -> gg +54\\.1 %.*qg -> qg +38\\.0 %"
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
 
+# The CSV values themselves, which no test read before: tests/check_normalisation.py runs 2,000
+# events of each process and requires that every plot whose range holds all the events integrates
+# (sum of value x bin width) to the cross section the printout reports, to the four digits printed,
+# twice it where both muons or both partons are entered, and that the asymmetry file stays within
+# +-1. A histogram scaled by N twice or not at all, or filled once instead of once per muon, would
+# otherwise reach every plot unnoticed. The script needs Python, which the CI workflow installs for
+# the plots; without it the test is left out, with a note.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+  add_test(NAME cli_csv_normalisation
+           COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_normalisation.py
+                   $<TARGET_FILE:ppmc> ${CMAKE_CURRENT_BINARY_DIR}/normalisation)
+else()
+  message(STATUS "Python was not found: the cli_csv_normalisation test is left out")
+endif()
+
 # End-to-end smoke runs: each process generates 2,000 events and must get as far
 # as writing its CSV files into smoke_out/, which the CI workflow then feeds to
 # scripts/plot.py (.github/workflows/ci.yml).
