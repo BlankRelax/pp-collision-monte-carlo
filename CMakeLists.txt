@@ -167,7 +167,9 @@ set_tests_properties(cli_dy_rapidity_range PROPERTIES PASS_REGULAR_EXPRESSION " 
 # plot to M_max/2 + 5K and at least 75 GeV, the pT(mu mu) plot to 5K and at least 5 GeV, the
 # rapidity plot to its kinematic limit and at least 6, the muon eta plot 2 more), are read back
 # from the CSV files by tests/check_histogram_ranges.cmake: for a wide window with a strong kick,
-# and for the default window without one, where every range sits at its floor.
+# and for the default window without one, where every range sits at its floor. The dijet plots
+# follow the cuts (the parton pT plot from --ptmin to 8 times it, the mass plot from 2 to 20 times
+# it, the rapidity plot to +-ymax, chi from 1 to 30), checked at --ptmin 100 --ymax 3.
 add_test(NAME cli_histogram_ranges
          COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/histogram_ranges
                  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_histogram_ranges.cmake)

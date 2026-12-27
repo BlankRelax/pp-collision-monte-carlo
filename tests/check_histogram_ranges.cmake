@@ -5,13 +5,16 @@
 # limit ln(sqrt(s)/M_min), rounded up and at least 6, and the muon eta plot 2 more. Each range is
 # read back from the CSV file, the lower edge of its first bin and the upper edge of its last.
 # Only the rapidity plot of one window was checked before, through the text histogram; the floors
-# and the kick's part in the two pT ranges were not. The program's path comes in as -DPPMC=<path>,
-# and the runs write under -DOUT=<dir>.
+# and the kick's part in the two pT ranges were not. The dijet plots follow the cuts: the parton
+# pT plot runs from --ptmin to 8 times it, the dijet mass plot from twice the cut to 20 times it,
+# the rapidity plot to +-ymax and the chi plot from 1 to 30. The program's path comes in as
+# -DPPMC=<path>, and the runs write under -DOUT=<dir>.
 if(NOT PPMC OR NOT OUT)
   message(FATAL_ERROR "usage: cmake -DPPMC=<ppmc> -DOUT=<dir> -P check_histogram_ranges.cmake")
 endif()
 
-# Runs 1,000 Drell-Yan events with the given options, writing the CSV files to ${OUT}/${dir}.
+# Runs 1,000 events with the given options (Drell-Yan unless they name --process dijet), writing
+# the CSV files to ${OUT}/${dir}.
 function(run_ppmc dir)
   file(REMOVE_RECURSE "${OUT}/${dir}")
   execute_process(COMMAND "${PPMC}" --events 1000 --quiet --show 0 --out "${OUT}/${dir}" ${ARGN}
@@ -54,3 +57,10 @@ expect_range(floors dy_muon_pt 0 75)
 expect_range(floors dy_ptZ 0 5)
 expect_range(floors dy_rapidity -6 6)
 expect_range(floors dy_muon_eta -8 8)
+# The dijet plots at a cut of 100 GeV and |y| < 3: pT from 100 to 800 GeV, the mass from 200 GeV,
+# the lightest pair two partons above the cut can make, to 2000 GeV, the rapidity to +-3 and chi to 30.
+run_ppmc(jets --process dijet --ptmin 100 --ymax 3)
+expect_range(jets dijet_pt 100 800)
+expect_range(jets dijet_mass 200 2000)
+expect_range(jets dijet_rapidity -3 3)
+expect_range(jets dijet_chi 1 30)
