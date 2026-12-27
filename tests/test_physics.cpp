@@ -77,6 +77,18 @@ static void testLorentz() {
     check(close(r.rapidity(), p.rapidity() + 0.7, 1e-12), "a z boost shifts rapidity by a constant");
     const Vec4 back = r.boosted(0, 0, -std::tanh(0.7));
     check(close(back, p, 1e-9), "boosting forward then back returns the original vector");
+    // The generators carry the decay products from the rest frame of the decaying system to
+    // the lab with its four-momentum and mass (boostedBy) rather than its velocity, which
+    // saves a square root and five divisions per event. It must be the same boost: the one
+    // by the velocity p/E, which also carries the system itself, (m, 0, 0, 0) in its rest
+    // frame, to p; and a system at rest must leave a vector as it is.
+    const Vec4 frame(130, 30, -40, 110); // mass sqrt(2300)
+    const double mass = frame.m();
+    double fx, fy, fz;
+    frame.betaVector(fx, fy, fz);
+    check(close(p.boostedBy(frame, mass), p.boosted(fx, fy, fz), 1e-9) &&
+              close(Vec4(mass, 0, 0, 0).boostedBy(frame, mass), frame, 1e-9) && close(p.boostedBy(Vec4(7, 0, 0, 0), 7), p, 1e-12),
+          "boostedBy(p, m) is the boost by the velocity p/E: it carries (m, 0, 0, 0) to p, and a system at rest changes nothing");
 
     // The observables of the plots and of the detector cut, on a momentum worked out by hand:
     // (3, 4, 12) has pT = 5 and |p| = 13, so it leaves at tan(theta/2) = pT / (|p| + pz) = 1/5
