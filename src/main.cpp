@@ -212,9 +212,12 @@ std::string particleName(int id) {
 
 void printEvent(const Event& ev, long long index) {
     std::cout << "\n  Event " << index << ":  " << ev.channel << "\n";
+    // The momentum fractions to four significant digits whatever their size (0.04578, 0.001066,
+    // 3.890e-05): at five decimals the small-x parton of a light or forward pair read 0.00004 or
+    // 0.00000.
     std::cout << "    weight = " << std::scientific << std::setprecision(3) << ev.weight << " pb,  x1 = "
-              << std::fixed << std::setprecision(5) << ev.x1 << ",  x2 = " << ev.x2
-              << ",  Q = " << std::setprecision(2) << ev.scale << " GeV\n";
+              << std::defaultfloat << std::showpoint << std::setprecision(4) << ev.x1 << ",  x2 = " << ev.x2
+              << std::noshowpoint << ",  Q = " << std::fixed << std::setprecision(2) << ev.scale << " GeV\n";
     std::cout << "    " << std::left << std::setw(6) << "name" << std::setw(9) << "status" << std::right
               << std::setw(11) << "E" << std::setw(10) << "px" << std::setw(10) << "py" << std::setw(11) << "pz"
               << std::setw(9) << "pT" << std::setw(8) << "y" << "\n";
@@ -304,10 +307,11 @@ int main(int argc, char** argv) {
     // Drell-Yan branch creates them: a dijet run ignores the mass window, which is then
     // not checked and need not even be a valid histogram range.
     std::optional<Histogram> forwardByMass, backwardByMass;
-    // The cross section of each dijet subprocess, by its label. An event's label is a view of
-    // the generator's own string literal, so looking it up compares a few short strings, and
-    // with eight subprocesses a plain list is searched quicker than a map.
-    struct ChannelXsec { std::string_view channel; double sumW = 0; };
+    // The cross section of each dijet subprocess, by its label, with its sum of squared weights
+    // for the error of its share. An event's label is a view of the generator's own string
+    // literal, so looking it up compares a few short strings, and with eight subprocesses a
+    // plain list is searched quicker than a map.
+    struct ChannelXsec { std::string_view channel; double sumW = 0, sumW2 = 0; };
     std::vector<ChannelXsec> channelXsec;
 
     if (opt.process == "dy") {
@@ -341,10 +345,10 @@ int main(int argc, char** argv) {
             plots[0].hist.fill(z.m(), w);
             plots[1].hist.fill(z.rapidity(), w);
             plots[2].hist.fill(z.pT(), w);
-            plots[3].hist.fill(ptM, w);
-            plots[3].hist.fill(ptP, w);
-            plots[4].hist.fill(etaM, w);
-            plots[4].hist.fill(etaP, w);
+            // Both muons go into one plot as the two values of one event, so that where they
+            // share a bin (their pT differ only by the kick) its error counts them as one entry.
+            plots[3].hist.fillBoth(ptM, ptP, w);
+            plots[4].hist.fillBoth(etaM, etaP, w);
             plots[5].hist.fill(ev.cosThetaStar, w);
             if (ev.cosThetaStar > 0) {
                 forward += w;
@@ -378,13 +382,13 @@ int main(int argc, char** argv) {
             plots[0].hist.fill(j1.pT(), w);
             plots[1].hist.fill((j1 + j2).m(), w);
             const double y1 = j1.rapidity(), y2 = j2.rapidity();
-            plots[2].hist.fill(y1, w);
-            plots[2].hist.fill(y2, w);
+            plots[2].hist.fillBoth(y1, y2, w); // both partons, as the two values of one event
             plots[3].hist.fill(std::exp(std::abs(y1 - y2)), w);
             auto it = std::find_if(channelXsec.begin(), channelXsec.end(),
                                    [&](const ChannelXsec& c) { return c.channel == ev.channel; });
-            if (it == channelXsec.end()) it = channelXsec.insert(it, {ev.channel, 0});
+            if (it == channelXsec.end()) it = channelXsec.insert(it, {ev.channel, 0, 0});
             it->sumW += w;
+            it->sumW2 += w * w;
         };
     }
 
@@ -448,13 +452,20 @@ int main(int argc, char** argv) {
         std::cout << " Expected in 140 fb^-1 (LHC Run 2): " << std::setprecision(3) << std::scientific
                   << sigma * 140e3 << " muon pairs, " << fid * 140e3 << " of them seen" << std::defaultfloat << "\n";
     } else if (!channelXsec.empty()) {
+        // Each share is this subprocess's weight over everything, the same kind of ratio as the
+        // acceptance, with the same error: without it a reader cannot tell whether two shares a
+        // few tenths of a percent apart differ at all.
         std::cout << " Share of the cross section by subprocess:\n";
-        std::vector<std::pair<double, std::string_view>> sorted;
-        for (const ChannelXsec& c : channelXsec) sorted.push_back({c.sumW * invN, c.channel});
-        std::sort(sorted.rbegin(), sorted.rend());
-        for (const auto& [x, name] : sorted)
-            std::cout << "     " << std::left << std::setw(20) << name << std::right << std::fixed
-                      << std::setprecision(1) << std::setw(6) << 100 * x / sigma << " %\n";
+        std::vector<ChannelXsec> sorted = channelXsec; // largest share first
+        std::sort(sorted.begin(), sorted.end(), [](const ChannelXsec& a, const ChannelXsec& b) {
+            return a.sumW != b.sumW ? a.sumW > b.sumW : a.channel < b.channel;
+        });
+        for (const ChannelXsec& c : sorted) {
+            const double rest = stats.sumW - c.sumW, rest2 = stats.sumW2 - c.sumW2;
+            std::cout << "     " << std::left << std::setw(20) << c.channel << std::right << std::fixed
+                      << std::setprecision(1) << std::setw(6) << 100 * c.sumW / stats.sumW << " +- " << std::defaultfloat
+                      << std::setprecision(1) << 100 * 0.5 * asymmetryError(c.sumW, c.sumW2, rest, rest2) << " %\n";
+        }
         std::cout << std::defaultfloat;
     }
     std::cout << std::setprecision(4);

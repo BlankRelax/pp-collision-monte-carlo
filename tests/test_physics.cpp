@@ -760,6 +760,24 @@ static void testHistogram() {
               close(density.error(3), 1.5, 1e-12) && close(density.integral(), 2.25, 1e-12),
           "a bin shows sum(w) / (N width) +- sqrt(sum(w^2)) / (N width), as the CSV files promise");
 
+    // The two values of one event, both muons of a pair or both partons of a dijet, filled
+    // together: where they land in the same bin the event is one entry of twice the weight, so
+    // its square (2w)^2 enters the error, not 2w^2 as for two independent entries. Weights 3 at
+    // 0.1 and 0.3 (one bin: 6, squares 36) and 1 at 0.6 and 1.7 (two bins: 1 each, squares 1),
+    // then out of N = 1 and bins 0.5 wide: 12 +- 12, 2 +- 2, 0, 2 +- 2. Filled one at a time, the
+    // first bin would read 12 +- 6 sqrt(2). A pair below the range or above it, or one of each,
+    // goes to the underflow and overflow as before.
+    Histogram both("both", "x", 4, 0, 2);
+    both.fillBoth(0.1, 0.3, 3);
+    both.fillBoth(0.6, 1.7, 1);
+    both.fillBoth(-1, 5, 2);
+    both.fillBoth(-1, -2, 1);
+    both.fillBoth(std::numeric_limits<double>::quiet_NaN(), 3, 1);
+    check(close(both.value(0), 12, 1e-12) && close(both.error(0), 12, 1e-12) && close(both.value(1), 2, 1e-12) &&
+              close(both.error(1), 2, 1e-12) && both.value(2) == 0 && close(both.value(3), 2, 1e-12) &&
+              close(both.error(3), 2, 1e-12) && both.underflow() == 4 && both.overflow() == 4 && close(both.integral(), 8, 1e-12),
+          "fillBoth() enters an event's two values that share a bin as one entry of twice the weight, with its square in the error");
+
     // The bin-by-bin asymmetry of two histograms and its error, against a hand calculation:
     // F = 3 + 1 = 4 (sum of squares 10) and B = 2 (sum of squares 4) give A = 1/3 and
     // sigma_A = 2 sqrt(B^2 sF2 + F^2 sB2) / (F + B)^2 = 2 sqrt(4 * 10 + 16 * 4) / 36.

@@ -18,15 +18,19 @@ public:
     // counted as underflow/overflow and do not appear in the plot). Defined here so that it
     // inlines into the analysis, which fills nine histograms per Drell-Yan event and five per
     // dijet event: as a function of its own, the call cost about a third as much as the binning.
-    void fill(double x, double w) {
-        // A NaN would fail both range checks below, and converting it to an int is
-        // undefined behaviour (in practice a wild index), so count it as overflow.
-        if (std::isnan(x)) { over_ += w; return; }
-        if (x < lo_) { under_ += w; return; }
-        if (x >= hi_) { over_ += w; return; }
-        const int k = std::min(n_ - 1, static_cast<int>((x - lo_) / width_));
-        sumW_[k] += w;
-        sumW2_[k] += w * w;
+    void fill(double x, double w) { add(binOf(x), w); }
+    // Adds weight w at x1 and at x2, two values of one event (both muons of a pair, both partons
+    // of a dijet). Where the two land in the same bin the event enters it once with weight 2w:
+    // the two are one entry, not two independent ones, and their contribution to the bin's
+    // error (sqrt of the sum of squared weights) is (2w)^2, not 2w^2. Filled one at a time they
+    // would count as independent, and the error would come out too small by up to sqrt(2): the
+    // two muons of a pair have nearly the same pT, and with the default kick share a bin of the
+    // muon pT plot in 44 % of the events, which understated its errors by 20 % (by sqrt(2)
+    // exactly with the kick off, when both muons have the same pT).
+    void fillBoth(double x1, double x2, double w) {
+        const int k1 = binOf(x1), k2 = binOf(x2);
+        if (k1 == k2) add(k1, 2 * w);
+        else { add(k1, w); add(k2, w); }
     }
     // Multiplies every bin by f (used to divide by the number of generated events).
     void scale(double f);
@@ -61,6 +65,21 @@ public:
     void printASCII(std::ostream& os, const std::string& yLabel, int width = 50) const;
 
 private:
+    // The bin x falls in: 0 to n_ - 1 inside [lo, hi), -1 below lo and n_ at or above hi, and
+    // n_ for a NaN too, which fails both comparisons: converting one to an int would be
+    // undefined behaviour (in practice a wild index), so it counts as overflow.
+    int binOf(double x) const {
+        if (x < lo_) return -1;
+        if (!(x < hi_)) return n_;
+        return std::min(n_ - 1, static_cast<int>((x - lo_) / width_));
+    }
+    // Adds weight w to bin k of binOf(): the underflow for -1, the overflow for n_.
+    void add(int k, double w) {
+        if (k < 0) under_ += w;
+        else if (k >= n_) over_ += w;
+        else { sumW_[k] += w; sumW2_[k] += w * w; }
+    }
+
     std::string name_, xLabel_;
     int n_;
     double lo_, hi_, width_;

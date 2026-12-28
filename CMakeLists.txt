@@ -181,7 +181,7 @@ add_test(NAME cli_histogram_ranges
 # well, and the momentum balance. A Drell-Yan event carries the toy kT kick and says so; a
 # dijet event balances exactly and must not. (The line break is \r\n on Windows.)
 set(event_record_lines
-  "    weight = [0-9.]+e[-+][0-9]+ pb,  x1 = [0-9.]+,  x2 = [0-9.]+,  Q = [0-9.]+ GeV"
+  "    weight = [0-9.]+e[-+][0-9]+ pb,  x1 = [0-9.]+(e-[0-9]+)?,  x2 = [0-9.]+(e-[0-9]+)?,  Q = [0-9.]+ GeV"
   "    name  status +E +px +py +pz +pT +y"
   "    [a-z]+ +in +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[0-9.]+"
   "    [a-z]+ +in +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[0-9.]+"
@@ -214,7 +214,8 @@ endforeach()
 # The numbers the README quotes must be the program's: the default run's results in section 5
 # (the cross section, the part a detector sees, the acceptance, A_FB and the Run 2 event
 # counts) and the toy columns of the comparison table in section 8 (66 < M < 116 GeV at 13
-# and 7 TeV, and the shares of the two leading dijet subprocesses). The seed fixes the events
+# and 7 TeV, and the shares of the two leading dijet subprocesses, each with the error that
+# follows from its sums of weights and squared weights). The seed fixes the events
 # on every platform and the physics agrees to rounding, so the printed digits agree
 # everywhere. The runs pass --quiet and --show 0, so no text histogram (whose title line
 # carries "[y = ") and no event record may appear: nothing else checked that either option
@@ -233,16 +234,20 @@ set_tests_properties(cli_readme_atlas_window_7tev PROPERTIES
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
 add_test(NAME cli_readme_default_dijet COMMAND ppmc --process dijet --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_readme_default_dijet PROPERTIES
-  PASS_REGULAR_EXPRESSION "gg -> gg +54\\.1 %.*qg -> qg +38\\.0 %"
+  PASS_REGULAR_EXPRESSION "gg -> gg +54\\.1 \\+- 0\\.1 %.*qg -> qg +38\\.0 \\+- 0\\.1 %"
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
 
 # The CSV values themselves, which no test read before: tests/check_normalisation.py runs 2,000
 # events of each process and requires that every plot whose range holds all the events integrates
 # (sum of value x bin width) to the cross section the printout reports, to the four digits printed,
-# twice it where both muons or both partons are entered, and that the asymmetry file stays within
-# +-1. A histogram scaled by N twice or not at all, or filled once instead of once per muon, would
-# otherwise reach every plot unnoticed. The script needs Python, which the CI workflow installs for
-# the plots; without it the test is left out, with a note.
+# twice it where both muons or both partons are entered; that its errors add up in quadrature to
+# the printout's statistical error (to a factor between 2 and 4 for the two-entry plots, which put
+# both values in one bin as one entry, and exactly 4 for the muon pT plot with --kt 0, when both
+# muons always share a bin); and that the asymmetry file stays within +-1 and averages, with the
+# cross section of each bin from the mass plot, to the A_FB printed. A histogram scaled by N twice
+# or not at all, filled once instead of once per muon, an error column scaled like the weights or
+# an asymmetry of the wrong sign would otherwise reach every plot unnoticed. The script needs
+# Python, which the CI workflow installs for the plots; without it the test is left out, with a note.
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
   add_test(NAME cli_csv_normalisation
