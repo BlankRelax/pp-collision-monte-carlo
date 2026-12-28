@@ -341,10 +341,10 @@ int main(int argc, char** argv) {
             plots[0].hist.fill(z.m(), w);
             plots[1].hist.fill(z.rapidity(), w);
             plots[2].hist.fill(z.pT(), w);
-            plots[3].hist.fill(ptM, w);
-            plots[3].hist.fill(ptP, w);
-            plots[4].hist.fill(etaM, w);
-            plots[4].hist.fill(etaP, w);
+            // Both muons go into one plot as the two values of one event, so that where they
+            // share a bin (their pT differ only by the kick) its error counts them as one entry.
+            plots[3].hist.fillBoth(ptM, ptP, w);
+            plots[4].hist.fillBoth(etaM, etaP, w);
             plots[5].hist.fill(ev.cosThetaStar, w);
             if (ev.cosThetaStar > 0) {
                 forward += w;
@@ -378,8 +378,7 @@ int main(int argc, char** argv) {
             plots[0].hist.fill(j1.pT(), w);
             plots[1].hist.fill((j1 + j2).m(), w);
             const double y1 = j1.rapidity(), y2 = j2.rapidity();
-            plots[2].hist.fill(y1, w);
-            plots[2].hist.fill(y2, w);
+            plots[2].hist.fillBoth(y1, y2, w); // both partons, as the two values of one event
             plots[3].hist.fill(std::exp(std::abs(y1 - y2)), w);
             auto it = std::find_if(channelXsec.begin(), channelXsec.end(),
                                    [&](const ChannelXsec& c) { return c.channel == ev.channel; });

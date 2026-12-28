@@ -4,8 +4,8 @@ A small, readable C++17 program that simulates what happens when two protons col
 the Large Hadron Collider (LHC). It predicts **how often** a given kind of collision
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
-simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,100
-lines of code, excluding comments and blank lines (1,730 with them, plus 861 lines of
+simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,200
+lines of code, excluding comments and blank lines (1,748 with them, plus 879 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
@@ -408,7 +408,13 @@ for dijets. Each file starts with three comment lines (`# title`, `# x: axis lab
 `# y: axis label`), then the header `x_low,x_high,value,error` and one row per bin. `value`
 is a differential cross section such as dσ/dM in pb/GeV (for `dy_afb_mass.csv` the
 asymmetry itself) and `error` its Monte Carlo statistical uncertainty, √(Σw²)/(N × bin
-width) for a cross section. Readers that do not skip `#` lines need telling:
+width) for a cross section, where w is the weight an event puts into the bin: the two muons
+of a pair, or the two partons of a dijet, that land in the same bin of their shared plot
+count as one entry of weight 2w, not as two independent entries of w, since they are the
+same event. (Counted as two, the errors of the muon pT plot came out 20 % too small with
+the default kick, which leaves both muons in one bin in 44 % of the events, and √2 too
+small with the kick off, when the two muons have exactly the same pT.) Readers that do not
+skip `#` lines need telling:
 `pandas.read_csv(path, comment="#")`, or
 `numpy.loadtxt(path, delimiter=",", comments="#", skiprows=4)` (`skiprows` counts the
 comment lines too). Use `scripts/plot.py` to turn them into PNGs; it skips any other CSV
@@ -512,7 +518,7 @@ known independently of it:
 | Test | What it checks |
 |---|---|
 | Random numbers | Same seed gives the same stream, built only from the standard-defined Mersenne Twister output (so it is identical across compilers); uniforms in [0, 1); Gaussians with mean 0, variance 1, the two of each Box–Muller pair uncorrelated |
-| Histograms | Values land in the right bin, underflow or overflow; NaN is counted as overflow instead of corrupting memory; a value just below the upper edge lands in the last bin even where the division by the bin width rounds up to the number of bins (an index past the last bin otherwise: 0.9999999999999999 / 0.3333333333333333 is exactly 3); a bin shows its weights summed and divided by the number of events and the bin width, with the error √(Σw²) treated the same way, as the CSV files promise (values or errors off by the bin width, or errors scaled like the weights instead of their squares, would otherwise reach every plot unnoticed); the bin-by-bin asymmetry of two histograms and its error match a hand calculation; the CSV file written for each has the layout section 5 describes, three `#` lines, the header and one row per bin with those values and errors, an asymmetry's as plain numbers, and a file that cannot be opened is reported; the bar chart drawn in the terminal has one row per bin with its lower edge, a bar of `#` in proportion to the largest value and the value itself, and with a negative bin a zero line down the middle of the bar field with the bars growing to either side of it; the chart comes out the same whatever notation, precision and alignment the stream arrives with, and hands the stream back with them unchanged, as does the printout of the PDF sum rules (both left their own behind, so a number printed after them came out with three or four digits) |
+| Histograms | Values land in the right bin, underflow or overflow; NaN is counted as overflow instead of corrupting memory; a value just below the upper edge lands in the last bin even where the division by the bin width rounds up to the number of bins (an index past the last bin otherwise: 0.9999999999999999 / 0.3333333333333333 is exactly 3); a bin shows its weights summed and divided by the number of events and the bin width, with the error √(Σw²) treated the same way, as the CSV files promise (values or errors off by the bin width, or errors scaled like the weights instead of their squares, would otherwise reach every plot unnoticed); the two values of one event (both muons, both partons) filled together enter a bin they share as one entry of twice the weight, with its square in the error, and go to the underflow and overflow as before (filled one at a time, the bin's error would come out too small by √2); the bin-by-bin asymmetry of two histograms and its error match a hand calculation; the CSV file written for each has the layout section 5 describes, three `#` lines, the header and one row per bin with those values and errors, an asymmetry's as plain numbers, and a file that cannot be opened is reported; the bar chart drawn in the terminal has one row per bin with its lower edge, a bar of `#` in proportion to the largest value and the value itself, and with a negative bin a zero line down the middle of the bar field with the bars growing to either side of it; the chart comes out the same whatever notation, precision and alignment the stream arrives with, and hands the stream back with them unchanged, as does the printout of the PDF sum rules (both left their own behind, so a number printed after them came out with three or four digits) |
 | Lorentz kinematics | Boosts preserve mass, are reversible, and shift rapidity additively; the boost by a system's four-momentum and mass, with which the generators carry decay products to the lab, is the boost by its velocity and carries the system's own rest vector (m, 0, 0, 0) to its momentum; pT, η, rapidity and mass match a hand calculation for a momentum (3, 4, 12) with energy 13 (massless: η = y = ln 5) and 15 (η = ln 5, y = ln 3). The detector cut and four of the plots depend on pT and η, and nothing else checks them: a pT made of px and pz, or an η taken from \|p\| instead of pT, roughly doubles the fiducial cross section |
 | PDF sum rules | 2 net up quarks, 1 net down quark, no net strangeness and 100 % of the momentum, each to 10⁻⁶. The valence differences u − ū and d − d̄ are integrated as differences: on their own the sea and gluon number densities grow like x^(a−1) with a < 0 and have no finite integral. The form the Drell–Yan generator uses, from x and ln x, agrees with the plain one to 10⁻¹⁴ |
 | Z peak | At √ŝ = M_Z the partonic cross section matches the textbook Breit–Wigner formula σ = 12π Γ(Z→qq̄, one colour) Γ(Z→μμ) / (N_c M_Z² Γ_Z²) to 1 %, for an up-type and a down-type quark (the only place the d-quark Z couplings are checked). With the colour-summed width Γ(Z→qq̄) = N_c Γ(one colour) the denominator would carry N_c² |
