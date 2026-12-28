@@ -307,10 +307,11 @@ int main(int argc, char** argv) {
     // Drell-Yan branch creates them: a dijet run ignores the mass window, which is then
     // not checked and need not even be a valid histogram range.
     std::optional<Histogram> forwardByMass, backwardByMass;
-    // The cross section of each dijet subprocess, by its label. An event's label is a view of
-    // the generator's own string literal, so looking it up compares a few short strings, and
-    // with eight subprocesses a plain list is searched quicker than a map.
-    struct ChannelXsec { std::string_view channel; double sumW = 0; };
+    // The cross section of each dijet subprocess, by its label, with its sum of squared weights
+    // for the error of its share. An event's label is a view of the generator's own string
+    // literal, so looking it up compares a few short strings, and with eight subprocesses a
+    // plain list is searched quicker than a map.
+    struct ChannelXsec { std::string_view channel; double sumW = 0, sumW2 = 0; };
     std::vector<ChannelXsec> channelXsec;
 
     if (opt.process == "dy") {
@@ -385,8 +386,9 @@ int main(int argc, char** argv) {
             plots[3].hist.fill(std::exp(std::abs(y1 - y2)), w);
             auto it = std::find_if(channelXsec.begin(), channelXsec.end(),
                                    [&](const ChannelXsec& c) { return c.channel == ev.channel; });
-            if (it == channelXsec.end()) it = channelXsec.insert(it, {ev.channel, 0});
+            if (it == channelXsec.end()) it = channelXsec.insert(it, {ev.channel, 0, 0});
             it->sumW += w;
+            it->sumW2 += w * w;
         };
     }
 
@@ -450,13 +452,20 @@ int main(int argc, char** argv) {
         std::cout << " Expected in 140 fb^-1 (LHC Run 2): " << std::setprecision(3) << std::scientific
                   << sigma * 140e3 << " muon pairs, " << fid * 140e3 << " of them seen" << std::defaultfloat << "\n";
     } else if (!channelXsec.empty()) {
+        // Each share is this subprocess's weight over everything, the same kind of ratio as the
+        // acceptance, with the same error: without it a reader cannot tell whether two shares a
+        // few tenths of a percent apart differ at all.
         std::cout << " Share of the cross section by subprocess:\n";
-        std::vector<std::pair<double, std::string_view>> sorted;
-        for (const ChannelXsec& c : channelXsec) sorted.push_back({c.sumW * invN, c.channel});
-        std::sort(sorted.rbegin(), sorted.rend());
-        for (const auto& [x, name] : sorted)
-            std::cout << "     " << std::left << std::setw(20) << name << std::right << std::fixed
-                      << std::setprecision(1) << std::setw(6) << 100 * x / sigma << " %\n";
+        std::vector<ChannelXsec> sorted = channelXsec; // largest share first
+        std::sort(sorted.begin(), sorted.end(), [](const ChannelXsec& a, const ChannelXsec& b) {
+            return a.sumW != b.sumW ? a.sumW > b.sumW : a.channel < b.channel;
+        });
+        for (const ChannelXsec& c : sorted) {
+            const double rest = stats.sumW - c.sumW, rest2 = stats.sumW2 - c.sumW2;
+            std::cout << "     " << std::left << std::setw(20) << c.channel << std::right << std::fixed
+                      << std::setprecision(1) << std::setw(6) << 100 * c.sumW / stats.sumW << " +- " << std::defaultfloat
+                      << std::setprecision(1) << 100 * 0.5 * asymmetryError(c.sumW, c.sumW2, rest, rest2) << " %\n";
+        }
         std::cout << std::defaultfloat;
     }
     std::cout << std::setprecision(4);
