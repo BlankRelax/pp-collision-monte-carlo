@@ -239,10 +239,14 @@ set_tests_properties(cli_readme_default_dijet PROPERTIES
 # The CSV values themselves, which no test read before: tests/check_normalisation.py runs 2,000
 # events of each process and requires that every plot whose range holds all the events integrates
 # (sum of value x bin width) to the cross section the printout reports, to the four digits printed,
-# twice it where both muons or both partons are entered, and that the asymmetry file stays within
-# +-1. A histogram scaled by N twice or not at all, or filled once instead of once per muon, would
-# otherwise reach every plot unnoticed. The script needs Python, which the CI workflow installs for
-# the plots; without it the test is left out, with a note.
+# twice it where both muons or both partons are entered; that its errors add up in quadrature to
+# the printout's statistical error (to a factor between 2 and 4 for the two-entry plots, which put
+# both values in one bin as one entry, and exactly 4 for the muon pT plot with --kt 0, when both
+# muons always share a bin); and that the asymmetry file stays within +-1 and averages, with the
+# cross section of each bin from the mass plot, to the A_FB printed. A histogram scaled by N twice
+# or not at all, filled once instead of once per muon, an error column scaled like the weights or
+# an asymmetry of the wrong sign would otherwise reach every plot unnoticed. The script needs
+# Python, which the CI workflow installs for the plots; without it the test is left out, with a note.
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
   add_test(NAME cli_csv_normalisation
