@@ -181,7 +181,7 @@ add_test(NAME cli_histogram_ranges
 # well, and the momentum balance. A Drell-Yan event carries the toy kT kick and says so; a
 # dijet event balances exactly and must not. (The line break is \r\n on Windows.)
 set(event_record_lines
-  "    weight = [0-9.]+e[-+][0-9]+ pb,  x1 = [0-9.]+,  x2 = [0-9.]+,  Q = [0-9.]+ GeV"
+  "    weight = [0-9.]+e[-+][0-9]+ pb,  x1 = [0-9.]+(e-[0-9]+)?,  x2 = [0-9.]+(e-[0-9]+)?,  Q = [0-9.]+ GeV"
   "    name  status +E +px +py +pz +pT +y"
   "    [a-z]+ +in +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[0-9.]+"
   "    [a-z]+ +in +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[-0-9.]+ +[0-9.]+"

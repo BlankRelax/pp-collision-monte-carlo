@@ -5,7 +5,7 @@ the Large Hadron Collider (LHC). It predicts **how often** a given kind of colli
 happens (the *cross section*) and **what the debris looks like** (energies and directions
 of the outgoing particles), using the same basic method as the professional
 simulators physicists use (Pythia, Herwig, Sherpa, MadGraph), cut down to about 1,200
-lines of code, excluding comments and blank lines (1,748 with them, plus 879 lines of
+lines of code, excluding comments and blank lines (1,751 with them, plus 879 lines of
 tests), that you can read in an afternoon.
 
 <p align="center">
@@ -369,7 +369,7 @@ A default run prints something like this (abridged):
 
 --- First few events (lab frame, GeV) ---
   Event 0:  d dbar -> gamma*/Z -> mu mu
-    weight = 1.289e+03 pb,  x1 = 0.04578,  x2 = 0.00107,  Q = 90.80 GeV
+    weight = 1.289e+03 pb,  x1 = 0.04578,  x2 = 0.001066,  Q = 90.80 GeV
     name  status             E        px        py         pz       pT       y
     d     in            297.60      0.00      0.00     297.60     0.00
     dbar  in              6.93      0.00      0.00      -6.93     0.00
@@ -389,7 +389,9 @@ A default run prints something like this (abridged):
 How to read the event record:
 
 * `in` rows are the two colliding partons. Here a down quark carrying 4.6 % of proton 1's
-  momentum hit an anti-down quark carrying 0.11 % of proton 2's.
+  momentum hit an anti-down quark carrying 0.11 % of proton 2's. The fractions are printed
+  to four significant digits whatever their size (`x2 = 3.890e-05` for a parton of a light
+  or very forward pair), the weight to four and the scale Q to two decimals.
 * `out` rows are the final particles. `E, px, py, pz` is the four-momentum in GeV;
   `pT` is the momentum sideways to the beam (what detectors measure best); `y` is the
   rapidity (0 = perpendicular to the beam, large = close to the beam pipe).

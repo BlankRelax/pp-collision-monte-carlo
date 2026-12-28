@@ -212,9 +212,12 @@ std::string particleName(int id) {
 
 void printEvent(const Event& ev, long long index) {
     std::cout << "\n  Event " << index << ":  " << ev.channel << "\n";
+    // The momentum fractions to four significant digits whatever their size (0.04578, 0.001066,
+    // 3.890e-05): at five decimals the small-x parton of a light or forward pair read 0.00004 or
+    // 0.00000.
     std::cout << "    weight = " << std::scientific << std::setprecision(3) << ev.weight << " pb,  x1 = "
-              << std::fixed << std::setprecision(5) << ev.x1 << ",  x2 = " << ev.x2
-              << ",  Q = " << std::setprecision(2) << ev.scale << " GeV\n";
+              << std::defaultfloat << std::showpoint << std::setprecision(4) << ev.x1 << ",  x2 = " << ev.x2
+              << std::noshowpoint << ",  Q = " << std::fixed << std::setprecision(2) << ev.scale << " GeV\n";
     std::cout << "    " << std::left << std::setw(6) << "name" << std::setw(9) << "status" << std::right
               << std::setw(11) << "E" << std::setw(10) << "px" << std::setw(10) << "py" << std::setw(11) << "pz"
               << std::setw(9) << "pT" << std::setw(8) << "y" << "\n";
