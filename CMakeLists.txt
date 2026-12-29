@@ -213,16 +213,19 @@ endforeach()
 
 # The numbers the README quotes must be the program's: the default run's results in section 5
 # (the cross section, the part a detector sees, the acceptance, A_FB and the Run 2 event
-# counts) and the toy columns of the comparison table in section 8 (66 < M < 116 GeV at 13
-# and 7 TeV, and the shares of the two leading dijet subprocesses, each with the error that
-# follows from its sums of weights and squared weights). The seed fixes the events
-# on every platform and the physics agrees to rounding, so the printed digits agree
-# everywhere. The runs pass --quiet and --show 0, so no text histogram (whose title line
-# carries "[y = ") and no event record may appear: nothing else checked that either option
-# does anything.
+# counts), the default dijet run's (its cross section, in microbarns, the one unit the other
+# runs do not reach, and the shares of its subprocesses) and the toy columns of the comparison
+# table in section 8 (66 < M < 116 GeV at 13 and 7 TeV, and the shares of the two leading
+# dijet subprocesses, each with the error that follows from its sums of weights and squared
+# weights), along with both default runs' points inside the phase space and weight
+# efficiency, the two lines on the sampling that section 5 explains and nothing else read. The
+# seed fixes the events on every platform and the physics agrees to rounding, so the printed
+# digits agree everywhere. The runs pass --quiet and --show 0, so no text histogram (whose
+# title line carries "[y = ") and no event record may appear: nothing else checked that
+# either option does anything.
 add_test(NAME cli_readme_default_dy COMMAND ppmc --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_readme_default_dy PROPERTIES
-  PASS_REGULAR_EXPRESSION "Total cross section     : 1\\.067 \\+- 0\\.0015 nb.* Seen by a detector      : 430 \\+- 1\\.5 pb .* Detector acceptance     : 40\\.3 \\+- 0\\.1 %.* A_FB = 0\\.0709 \\+- 0\\.0026.*: 1\\.493e\\+08 muon pairs, 6\\.020e\\+07 of them seen"
+  PASS_REGULAR_EXPRESSION "Total cross section     : 1\\.067 \\+- 0\\.0015 nb.* Seen by a detector      : 430 \\+- 1\\.5 pb .* Detector acceptance     : 40\\.3 \\+- 0\\.1 %.* A_FB = 0\\.0709 \\+- 0\\.0026.*: 1\\.493e\\+08 muon pairs, 6\\.020e\\+07 of them seen.* Points inside phase space: 100 %.* Weight efficiency <w>/max: 0\\.4023 "
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
 add_test(NAME cli_readme_atlas_window_13tev COMMAND ppmc --mmin 66 --mmax 116 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_readme_atlas_window_13tev PROPERTIES
@@ -234,7 +237,7 @@ set_tests_properties(cli_readme_atlas_window_7tev PROPERTIES
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
 add_test(NAME cli_readme_default_dijet COMMAND ppmc --process dijet --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_readme_default_dijet PROPERTIES
-  PASS_REGULAR_EXPRESSION "gg -> gg +54\\.1 \\+- 0\\.1 %.*qg -> qg +38\\.0 \\+- 0\\.1 %"
+  PASS_REGULAR_EXPRESSION "Total cross section     : 11\\.09 \\+- 0\\.021 ub \\(microbarn\\).* Share of the cross section by subprocess:.*gg -> gg +54\\.1 \\+- 0\\.1 %.*qg -> qg +38\\.0 \\+- 0\\.1 %.* Points inside phase space: 96\\.83 %.* Weight efficiency <w>/max: 0\\.2904 "
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
 
 # The CSV values themselves, which no test read before: tests/check_normalisation.py runs 2,000
