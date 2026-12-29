@@ -519,7 +519,7 @@ scripts/
   plot.py       CSV -> PNG plots
 .github/workflows/
   ci.yml        GitHub Actions: build, self-tests and a plot smoke run on Linux, macOS and Windows,
-                and the build and self-tests again under the sanitizers on Linux
+                and the build and self-tests again under the sanitizers and libstdc++'s checks on Linux
 ```
 
 The heart of the program is the event loop in `main.cpp`. Everything else exists to
@@ -575,7 +575,11 @@ warnings treated as errors (GCC, Clang and MSVC alike), `ctest`, and then `scrip
 on the smoke runs' CSV files, which must produce all eleven PNGs. On Linux it then builds and
 runs `ctest` once more under AddressSanitizer and UBSan, which stop the run at the first
 out-of-bounds access, use after free or undefined operation, whether or not the numbers came
-out right.
+out right, with libstdc++'s own checks switched on as well (`_GLIBCXX_ASSERTIONS`): every
+index into a vector or string is compared with its size, and an empty `std::optional` refuses
+to be dereferenced. AddressSanitizer watches only the memory a container owns, so an index
+past the last channel of the dijet table, which grows by `push_back` and owns room beyond its
+size, or a forward-by-mass histogram read in a dijet run, where none exists, would get past it.
 
 **Comparison with real LHC measurements.** The Drell–Yan rows use the experiments' own
 definitions. A *total* cross section counts every muon pair in the mass window, whichever
