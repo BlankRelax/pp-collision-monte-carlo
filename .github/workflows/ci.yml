@@ -42,7 +42,12 @@ jobs:
   # The build and the tests once more under AddressSanitizer and UBSan (GCC on Linux): an
   # index past the end of a histogram, a use after free or a signed overflow that happens to
   # print the right numbers fails the run here. UBSan reports and carries on by default;
-  # -fno-sanitize-recover makes it exit instead, so that ctest sees the failure.
+  # -fno-sanitize-recover makes it exit instead, so that ctest sees the failure. The same
+  # build switches on libstdc++'s own checks (_GLIBCXX_ASSERTIONS): an index into a vector or
+  # string is compared with its size, and an empty std::optional refuses to be dereferenced.
+  # AddressSanitizer sees only the memory a container owns, so an index past the last channel
+  # of the dijet table, which grows by push_back and owns room beyond its size, or a
+  # forward-by-mass histogram read in a dijet run, where none exists, would pass it.
   sanitizers:
     name: ubuntu-latest (sanitizers)
     runs-on: ubuntu-latest
@@ -50,7 +55,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS"
       - run: cmake --build build --config Release
       - run: ctest --output-on-failure -C Release
         working-directory: build

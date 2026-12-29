@@ -101,6 +101,16 @@ static void testLorentz() {
     check(close(massive.pT(), 5, 1e-12) && close(massive.eta(), std::log(5.0), 1e-12) &&
               close(massive.rapidity(), std::log(3.0), 1e-12) && close(massive.m(), std::sqrt(56.0), 1e-12),
           "with a mass, eta keeps the angle while the rapidity and mass follow the energy");
+    // The members the program has no call for yet, which a new process would reach for first:
+    // the azimuth of (3, 4) is atan2(4, 3); the Minkowski product of the two vectors above is
+    // 13 x 15 - (9 + 16 + 144) = 26, and a vector's with itself is its mass squared; and twice
+    // a vector has twice the pT and the same direction, so the same eta, rapidity and azimuth.
+    const Vec4 twice = massless * 2;
+    check(close(massless.phi(), std::atan2(4.0, 3.0), 1e-12) && close(dot(massless, massive), 26, 1e-12) &&
+              dot(massless, massless) == 0 && close(dot(massive, massive), massive.m2(), 1e-12) &&
+              close(twice.pT(), 10, 1e-12) && close(twice.eta(), massless.eta(), 1e-12) &&
+              close(twice.rapidity(), massless.rapidity(), 1e-12) && close(twice.phi(), massless.phi(), 1e-12),
+          "the azimuth, the Minkowski product and a scalar multiple match a hand calculation");
 }
 
 static void testPDF() {
@@ -724,6 +734,11 @@ static void testHistogram() {
     h.fill(std::numeric_limits<double>::quiet_NaN(), 16);
     check(h.integral() == 3 && h.underflow() == 4 && h.overflow() == 24,
           "in-range, underflow, overflow and NaN values land in the right place");
+    // scale() divides a run's histograms by the number of events; the weight outside the range
+    // must follow the bins, so that the two still add up to the run's total.
+    h.scale(0.5);
+    check(h.integral() == 1.5 && h.underflow() == 2 && h.overflow() == 12,
+          "scale() scales the underflow and overflow with the bins");
     // The upper edge is excluded, but a value just below it must land in the last bin even
     // where the division by the bin width rounds up to the number of bins: for three bins
     // over [0, 1), 0.9999999999999999 / 0.3333333333333333 is exactly 3 in floating point,
@@ -850,6 +865,13 @@ static void testHistogram() {
               "       0.00 | " + std::string(24, ' ') + "|" + std::string(8, '#') + std::string(17, ' ') + " 3.333e-01\n" +
               "       1.00 | " + std::string(24, '#') + "|" + std::string(25, ' ') + " -1.000e+00\n" + rule + "  x = x\n",
           "with a negative bin the zero line runs down the middle and the bars grow to either side of it");
+    // A histogram with nothing in its range (a short run whose every event fell in the overflow
+    // of a plot) is drawn as rows without bars: a bar is as long as the value's share of the
+    // largest value, and with no largest value that share is 0, not 0/0.
+    const Histogram empty("empty", "x", 2, 0, 1);
+    check(printed(empty, "y") == "\n  empty   [y = y]\n" + rule + "       0.00 | " + std::string(50, ' ') + " 0.000e+00\n" +
+                                     "       0.50 | " + std::string(50, ' ') + " 0.000e+00\n" + rule + "  x = x\n",
+          "printASCII() draws an empty histogram as rows without bars");
     // The rows set fixed and scientific notation at their own precisions and left alignment for
     // the bars, so the chart must not depend on what the stream arrives with (the first row's
     // edge came out left-aligned on a left-aligned stream), and a number the caller prints after
