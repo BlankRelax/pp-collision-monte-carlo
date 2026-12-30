@@ -627,8 +627,12 @@ Real event generators do much more. In rough order of importance, this toy leave
   "K-factor" of section 8); the order after that adds only 2 % more.
 * **Parton showers.** In reality the colliding and outgoing partons radiate many extra
   gluons. This is what gives the Z its sideways momentum. Here a Gaussian kick of width
-  `--kt` is a stand-in: the event record then shows a small momentum imbalance, which
-  physically would be absorbed by the unsimulated rest of the protons.
+  `--kt` is a stand-in that leaves the pair's mass and rapidity as generated, so the event
+  record shows a momentum imbalance of (m_T − M) cosh y in energy and (m_T − M) sinh y along
+  the beam, with m_T = √(M² + k_T²), which physically would be absorbed by the unsimulated
+  rest of the protons. For a Z it is small (4 MeV in the record of section 5), but it grows
+  with the boost and shrinks with the mass: in a 20–24 GeV window the typical event is short
+  by a GeV, and a pair thrown to |y| = 6.3 by a 6 GeV kick by 290 GeV.
 * **Hadronisation.** Quarks and gluons are never seen alone; they turn into jets of
   pions, kaons, protons, … The dijet events here stop at the parton level.
 * **The underlying event.** The rest of each proton also produces soft particles,
