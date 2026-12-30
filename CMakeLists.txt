@@ -239,6 +239,18 @@ add_test(NAME cli_readme_default_dijet COMMAND ppmc --process dijet --quiet --sh
 set_tests_properties(cli_readme_default_dijet PROPERTIES
   PASS_REGULAR_EXPRESSION "Total cross section     : 11\\.09 \\+- 0\\.021 ub \\(microbarn\\).* Share of the cross section by subprocess:.*gg -> gg +54\\.1 \\+- 0\\.1 %.*qg -> qg +38\\.0 \\+- 0\\.1 %.* Points inside phase space: 96\\.83 %.* Weight efficiency <w>/max: 0\\.2904 "
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
+# The two things to try in section 6 that promise a result: at the Run 3 energy of 13.6 TeV the
+# Z rate rises 4 % above the default run's 1.067 nb, to 1.109 nb, and above a pT cut of 500 GeV
+# qg -> qg, at 46.6 %, overtakes gg -> gg, at 40.6 %, so the list of shares, largest first, must
+# open with those two in that order. Nothing checked either claim before.
+add_test(NAME cli_readme_run3_energy COMMAND ppmc --sqrts 13600 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_readme_run3_energy PROPERTIES
+  PASS_REGULAR_EXPRESSION "Total cross section     : 1\\.109 \\+- 0\\.0015 nb"
+  FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
+add_test(NAME cli_readme_high_pt_jets COMMAND ppmc --process dijet --ptmin 500 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_readme_high_pt_jets PROPERTIES
+  PASS_REGULAR_EXPRESSION " Share of the cross section by subprocess:\r?\n     qg -> qg +46\\.6 \\+- 0\\.2 %\r?\n     gg -> gg +40\\.6 \\+- 0\\.2 %"
+  FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
 
 # The CSV values themselves, which no test read before: tests/check_normalisation.py runs 2,000
 # events of each process and requires that every plot whose range holds all the events integrates
