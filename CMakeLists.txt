@@ -225,7 +225,7 @@ endforeach()
 # either option does anything.
 add_test(NAME cli_readme_default_dy COMMAND ppmc --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_readme_default_dy PROPERTIES
-  PASS_REGULAR_EXPRESSION "Total cross section     : 1\\.067 \\+- 0\\.0015 nb.* Seen by a detector      : 430 \\+- 1\\.5 pb .* Detector acceptance     : 40\\.3 \\+- 0\\.1 %.* A_FB = 0\\.0709 \\+- 0\\.0026.*: 1\\.493e\\+08 muon pairs, 6\\.020e\\+07 of them seen.* Points inside phase space: 100 %.* Weight efficiency <w>/max: 0\\.4023 "
+  PASS_REGULAR_EXPRESSION " kT kick : 2 GeV .* Total cross section     : 1\\.067 \\+- 0\\.0015 nb.* Seen by a detector      : 430 \\+- 1\\.5 pb .* Detector acceptance     : 40\\.3 \\+- 0\\.1 %.* A_FB = 0\\.0709 \\+- 0\\.0026.*: 1\\.493e\\+08 muon pairs, 6\\.020e\\+07 of them seen.* Points inside phase space: 100 %.* Weight efficiency <w>/max: 0\\.4023 "
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
 add_test(NAME cli_readme_atlas_window_13tev COMMAND ppmc --mmin 66 --mmax 116 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_readme_atlas_window_13tev PROPERTIES
@@ -251,6 +251,13 @@ add_test(NAME cli_readme_high_pt_jets COMMAND ppmc --process dijet --ptmin 500 -
 set_tests_properties(cli_readme_high_pt_jets PROPERTIES
   PASS_REGULAR_EXPRESSION " Share of the cross section by subprocess:\r?\n     qg -> qg +46\\.6 \\+- 0\\.2 %\r?\n     gg -> gg +40\\.6 \\+- 0\\.2 %"
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
+
+# The header of a Drell-Yan run names the width of the toy kick, which moves the muons and so
+# shapes the muon plots and the fiducial numbers: 2 GeV in the default run (pinned above with its
+# results) and "off" with --kt 0. Before, it was the one setting that bore on the results and
+# went unnamed.
+add_test(NAME cli_kick_off COMMAND ppmc --kt 0 --events 100 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_kick_off PROPERTIES PASS_REGULAR_EXPRESSION " kT kick : off")
 
 # The CSV values themselves, which no test read before: tests/check_normalisation.py runs 2,000
 # events of each process and requires that every plot whose range holds all the events integrates
