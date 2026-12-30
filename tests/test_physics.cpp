@@ -740,14 +740,16 @@ static void testHistogram() {
     check(h.integral() == 1.5 && h.underflow() == 2 && h.overflow() == 12,
           "scale() scales the underflow and overflow with the bins");
     // The upper edge is excluded, but a value just below it must land in the last bin even
-    // where the division by the bin width rounds up to the number of bins: for three bins
-    // over [0, 1), 0.9999999999999999 / 0.3333333333333333 is exactly 3 in floating point,
-    // an index one past the last bin unless fill() clamps it, and such values occur for
-    // about two binnings in three with a lower edge of 0.
-    Histogram thirds("thirds", "x", 3, 0, 1);
-    thirds.fill(std::nextafter(1.0, 0.0), 1);
-    check(thirds.integral() == 1 && thirds.value(2) > 0 && thirds.overflow() == 0,
-          "a value just below the upper edge lands in the last bin where the division rounds up to the bin count");
+    // where the arithmetic rounds its position in bin widths up to the number of bins: for
+    // two bins over [-1, 1), 0.9999999999999999 - (-1) is already exactly 2 in floating point
+    // (the exact sum lies halfway between two doubles and rounds to the even one), so whether
+    // the position is then divided by the bin width or multiplied by its inverse, it is an
+    // index one past the last bin unless fill() clamps it. Such values occur for about two
+    // binnings in three.
+    Histogram twoBins("two bins", "x", 2, -1, 1);
+    twoBins.fill(std::nextafter(1.0, 0.0), 1);
+    check(twoBins.integral() == 1 && twoBins.value(1) > 0 && twoBins.overflow() == 0,
+          "a value just below the upper edge lands in the last bin where the arithmetic rounds its position up to the bin count");
     // Neither an empty histogram nor one with an empty or upside-down range can be built:
     // either would divide by zero or bin everything as overflow.
     int rejected = 0;
