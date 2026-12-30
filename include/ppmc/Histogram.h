@@ -67,11 +67,15 @@ public:
 private:
     // The bin x falls in: 0 to n_ - 1 inside [lo, hi), -1 below lo and n_ at or above hi, and
     // n_ for a NaN too, which fails both comparisons: converting one to an int would be
-    // undefined behaviour (in practice a wild index), so it counts as overflow.
+    // undefined behaviour (in practice a wild index), so it counts as overflow. The position
+    // in bin widths, (x - lo) / width, is taken as a product with 1 / width, worked out once
+    // in the constructor: a division costs several times a multiplication, and the analysis
+    // bins nine values per Drell-Yan event. The min() keeps a value just below hi in the last
+    // bin where the subtraction or the product rounds its position up to n_.
     int binOf(double x) const {
         if (x < lo_) return -1;
         if (!(x < hi_)) return n_;
-        return std::min(n_ - 1, static_cast<int>((x - lo_) / width_));
+        return std::min(n_ - 1, static_cast<int>((x - lo_) * invWidth_));
     }
     // Adds weight w to bin k of binOf(): the underflow for -1, the overflow for n_.
     void add(int k, double w) {
@@ -82,7 +86,7 @@ private:
 
     std::string name_, xLabel_;
     int n_;
-    double lo_, hi_, width_;
+    double lo_, hi_, width_, invWidth_; // invWidth_ = 1 / width_, for binOf()
     std::vector<double> sumW_, sumW2_;
     double under_ = 0, over_ = 0;
     bool density_ = true; // divide by the bin width in value() and error()?

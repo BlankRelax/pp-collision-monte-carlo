@@ -400,10 +400,16 @@ int main(int argc, char** argv) {
     std::cout << " Process : " << process->name() << "\n";
     std::cout << " sqrt(s) : " << opt.sqrtS << " GeV\n";
     std::cout << " Events  : " << opt.events << "   (seed " << opt.seed << ")\n";
-    if (opt.process == "dy")
+    if (opt.process == "dy") {
         std::cout << " Cuts    : " << opt.massMin << " < M(mu mu) < " << opt.massMax << " GeV\n";
-    else
+        // The kick moves every muon, so it shapes the muon pT and eta plots, the pT(mu mu) plot
+        // and the fiducial numbers: the header names its width like every other setting that
+        // bears on the results.
+        if (opt.kT > 0) std::cout << " kT kick : " << opt.kT << " GeV   (toy sideways momentum of the pair, Gaussian in kx and ky)\n";
+        else std::cout << " kT kick : off\n";
+    } else {
         std::cout << " Cuts    : pT > " << opt.pTMin << " GeV, |y| < " << opt.yMax << "\n";
+    }
 
     // ----------------------------- the event loop -----------------------------
     WeightStats stats;

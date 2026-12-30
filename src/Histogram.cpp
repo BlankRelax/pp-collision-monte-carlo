@@ -24,7 +24,7 @@ int checkedBins(const std::string& name, int nBins, double lo, double hi) {
 
 Histogram::Histogram(std::string name, std::string xLabel, int nBins, double lo, double hi)
     : name_(std::move(name)), xLabel_(std::move(xLabel)), n_(checkedBins(name_, nBins, lo, hi)), lo_(lo), hi_(hi),
-      width_((hi - lo) / nBins), sumW_(nBins, 0.0), sumW2_(nBins, 0.0) {}
+      width_((hi - lo) / nBins), invWidth_(1 / width_), sumW_(nBins, 0.0), sumW2_(nBins, 0.0) {}
 
 void Histogram::scale(double f) {
     for (int k = 0; k < n_; ++k) {
