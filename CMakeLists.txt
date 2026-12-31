@@ -259,6 +259,17 @@ set_tests_properties(cli_readme_high_pt_jets PROPERTIES
 add_test(NAME cli_kick_off COMMAND ppmc --kt 0 --events 100 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_kick_off PROPERTIES PASS_REGULAR_EXPRESSION " kT kick : off")
 
+# The exit status, which is all a script running ppmc has to go by, and which none of the tests
+# above can see: once a PASS_REGULAR_EXPRESSION is set ctest ignores it and reads the printout and
+# the error stream as one, so only the 0 of --help was checked (cli_help). tests/check_exit_codes.cmake
+# requires 1 from a refused option, from an --out that cannot be a directory and from a run whose
+# CSV files cannot be written (a directory stands where the first would go; the results are printed
+# first, so they are not lost), 0 from a run that only drew a warning, and every message on the
+# error stream rather than in the printout.
+add_test(NAME cli_exit_codes
+         COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/exit_codes
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_exit_codes.cmake)
+
 # The CSV values themselves, which no test read before: tests/check_normalisation.py runs 2,000
 # events of each process and requires that every plot whose range holds all the events integrates
 # (sum of value x bin width) to the cross section the printout reports, to the four digits printed,
