@@ -198,6 +198,15 @@ add_test(NAME cli_show_event_dijet COMMAND ppmc --process dijet --events 10 --sh
 set_tests_properties(cli_show_event_dijet PROPERTIES
   PASS_REGULAR_EXPRESSION "${dijet_event_record}"
   FAIL_REGULAR_EXPRESSION "toy kT kick")
+# --show prints the first N events that fell inside the phase space, each numbered by its place in
+# the run: a point outside it has weight 0 and no particles to show. Of 20 dijet events above a 6 TeV
+# cut only events 0 and 3 land inside (10 % of the points), so asking for 10 must print exactly those
+# two records, and no "Event 1" or "Event 2". Nothing checked --show for more than one event, nor
+# what becomes of the points outside.
+add_test(NAME cli_show_inside_phase_space COMMAND ppmc --process dijet --ptmin 6000 --events 20 --show 10 --quiet --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_show_inside_phase_space PROPERTIES
+  PASS_REGULAR_EXPRESSION "  Event 0:  .*  Event 3:  .* Points inside phase space: 10 %"
+  FAIL_REGULAR_EXPRESSION "Event 1:;Event 2:")
 
 # The README promises that a seed fixes the events, so that a run can be repeated, and no test
 # checked it end to end, nor that --seed changes anything: tests/check_reproducible.cmake runs
