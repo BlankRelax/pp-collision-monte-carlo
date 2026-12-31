@@ -10,6 +10,7 @@
 #include "ppmc/Vec4.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -818,14 +819,20 @@ static void testHistogram() {
     // The CSV files themselves, as section 5 of the README describes them and scripts/plot.py
     // reads them: three '#' lines (title, x label, y label), the column header, and one row
     // per bin with its edges and the value and error above, to eight significant digits; for
-    // an asymmetry the plain numbers, not densities. Written to a temporary file and read back.
-    const auto writtenCSV = [](const Histogram& hist, const std::string& yLabel) {
-        const std::filesystem::path path = std::filesystem::temp_directory_path() / "ppmc_test_histogram.csv";
-        hist.writeCSV(path.string(), yLabel);
-        std::ifstream in(path);
+    // an asymmetry the plain numbers, not densities. Written to a file in the temporary
+    // directory and read back. The file is named after the clock, so that it is this run's
+    // own: two runs of the suite at once (a Release and a sanitizer build, say) would otherwise
+    // write, read and remove one and the same file between them, and one of them could read it
+    // back empty or gone and fail with nothing wrong.
+    const std::filesystem::path csvPath =
+        std::filesystem::temp_directory_path() /
+        ("ppmc_test_histogram_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".csv");
+    const auto writtenCSV = [&](const Histogram& hist, const std::string& yLabel) {
+        hist.writeCSV(csvPath.string(), yLabel);
+        std::ifstream in(csvPath);
         const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         in.close();
-        std::filesystem::remove(path);
+        std::filesystem::remove(csvPath);
         return text;
     };
     check(writtenCSV(density, "dsigma/dx [pb]") == "# density\n# x: x\n# y: dsigma/dx [pb]\nx_low,x_high,value,error\n"
