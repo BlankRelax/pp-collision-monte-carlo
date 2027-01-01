@@ -60,7 +60,7 @@ General options
   --seed S         random seed; same seed -> same results       (default 12345)
   --sqrts E        proton-proton collision energy in GeV        (default 13000)
   --out DIR        directory for the CSV histogram files        (default output)
-  --show N         print the first N events in full             (default 3)
+  --show N         print the first N events in the phase space  (default 3)
   --quiet          do not draw the text histograms
   --check-pdf      print the parton-distribution sum rules and exit
   --help           show this message
