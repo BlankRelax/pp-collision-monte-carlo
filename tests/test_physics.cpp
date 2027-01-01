@@ -655,6 +655,19 @@ static void testQCD() {
     std::cout << "QCD ingredients\n";
     check(close(QCDDijet::alphaS(MZ), ALPHA_S_MZ, 1e-12), "alpha_s(MZ) = 0.118");
     check(QCDDijet::alphaS(1000) < QCDDijet::alphaS(100), "alpha_s decreases at high energy (asymptotic freedom)");
+    // The two numbers section 4 of the README quotes for the low end of the running, which fix
+    // where the pT cut may go: at the lowest cut, 5 GeV, alpha_s is 0.203 ("already 0.20"), and
+    // the one-loop formula passes through infinity at the Landau pole, Lambda = MZ exp(-1 / (2 b0
+    // alpha_s(MZ))) = 0.088 GeV ("about 0.09") with b0 = (33 - 2 nf) / (12 pi) for nf = 5: just
+    // above it the coupling is huge, just below it negative, which a weight would square into a
+    // positive number. A change of ALPHA_S_MZ, of nf or of the formula would move both numbers
+    // and leave section 4 stale.
+    const double b0 = (33.0 - 2 * 5) / (12 * PI);
+    const double lambda = MZ * std::exp(-1 / (2 * b0 * ALPHA_S_MZ));
+    std::cout << "    (alpha_s(5 GeV) = " << QCDDijet::alphaS(QCDDijet::MIN_PT_CUT) << ", Landau pole at " << lambda << " GeV)\n";
+    check(std::abs(QCDDijet::alphaS(QCDDijet::MIN_PT_CUT) - 0.203) < 0.0005, "alpha_s(5 GeV), at the lowest pT cut, is 0.203 as section 4 says");
+    check(lambda > 0.085 && lambda < 0.09 && QCDDijet::alphaS(1.001 * lambda) > 100 && QCDDijet::alphaS(0.999 * lambda) < -100,
+          "the Landau pole sits at 0.088 GeV: alpha_s is huge just above it and negative just below");
     // gg -> gg must be symmetric under swapping t and u (identical gluons).
     const double s = 1000, t = -300, u = -700;
     using ME = QCDDijet::MatrixElements;
