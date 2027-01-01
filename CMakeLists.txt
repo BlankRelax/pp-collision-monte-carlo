@@ -261,6 +261,17 @@ set_tests_properties(cli_readme_high_pt_jets PROPERTIES
   PASS_REGULAR_EXPRESSION " Share of the cross section by subprocess:\r?\n     qg -> qg +46\\.6 \\+- 0\\.2 %\r?\n     gg -> gg +40\\.6 \\+- 0\\.2 %"
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
 
+# The two ends of the unit ladder, which the runs above do not reach: jets above the lowest cut,
+# 5 GeV, are an 18 mb process (a quarter of all inelastic pp collisions, section 4) and a 1-5 TeV
+# muon pair an 8.5 fb one, printed in millibarns and femtobarns. The printout read 1.831e+04 ub
+# and 0.008548 pb while microbarns and picobarns were the largest and smallest unit it knew.
+add_test(NAME cli_readme_millibarn COMMAND ppmc --process dijet --ptmin 5 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_readme_millibarn PROPERTIES
+  PASS_REGULAR_EXPRESSION "Total cross section     : 18\\.31 \\+- 0\\.021 mb \\(millibarn\\)")
+add_test(NAME cli_readme_femtobarn COMMAND ppmc --mmin 1000 --mmax 5000 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
+set_tests_properties(cli_readme_femtobarn PROPERTIES
+  PASS_REGULAR_EXPRESSION "Total cross section     : 8\\.548 \\+- 0\\.02 fb.* Seen by a detector      : 7\\.348 \\+- 0\\.019 fb ")
+
 # The header of a Drell-Yan run names the width of the toy kick, which moves the muons and so
 # shapes the muon plots and the fiducial numbers: 2 GeV in the default run (pinned above with its
 # results) and "off" with --kt 0. Before, it was the one setting that bore on the results and
@@ -296,7 +307,7 @@ if(Python3_FOUND)
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_normalisation.py
                    $<TARGET_FILE:ppmc> ${CMAKE_CURRENT_BINARY_DIR}/normalisation)
 else()
-  message(STATUS "Python was not found: the cli_csv_normalisation test is left out")
+  message(STATUS "Python was not found: the cli_csv_normalisation and cli_plot tests are left out")
 endif()
 
 # End-to-end smoke runs: each process generates 2,000 events and must get as far
@@ -306,3 +317,21 @@ add_test(NAME cli_smoke_dy COMMAND ppmc --events 2000 --quiet --show 0 --out ${C
 set_tests_properties(cli_smoke_dy PROPERTIES PASS_REGULAR_EXPRESSION "Histograms written")
 add_test(NAME cli_smoke_dijet COMMAND ppmc --process dijet --events 2000 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/smoke_out)
 set_tests_properties(cli_smoke_dijet PROPERTIES PASS_REGULAR_EXPRESSION "Histograms written")
+
+# scripts/plot.py itself, when matplotlib is there: tests/check_plot.cmake runs 2,000 events of each
+# process, puts a CSV file that is not a histogram beside theirs, and requires the eleven PNGs, named
+# after the histograms, in a directory of their own, and the stray file passed over with a word about
+# it, as section 5 promises. The CI workflow counts the PNGs of the smoke runs after ctest, so a local
+# build could pass every test and fail the plot step, and nothing put a stray file in the script's
+# way. Without matplotlib the test is left out, with a note.
+if(Python3_FOUND)
+  execute_process(COMMAND ${Python3_EXECUTABLE} -c "import matplotlib" RESULT_VARIABLE no_matplotlib OUTPUT_QUIET ERROR_QUIET)
+  if(no_matplotlib)
+    message(STATUS "matplotlib was not found: the cli_plot test is left out")
+  else()
+    add_test(NAME cli_plot
+             COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -DPYTHON=${Python3_EXECUTABLE}
+                     -DPLOT=${CMAKE_CURRENT_SOURCE_DIR}/scripts/plot.py -DOUT=${CMAKE_CURRENT_BINARY_DIR}/plot
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_plot.cmake)
+  endif()
+endif()

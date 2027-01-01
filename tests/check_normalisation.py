@@ -39,7 +39,7 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-UNITS = {"pb": 1.0, "nb": 1e3, "ub": 1e6}
+UNITS = {"fb": 1e-3, "pb": 1.0, "nb": 1e3, "ub": 1e6, "mb": 1e9}
 # The printout rounds the cross section to four significant digits, so the two can differ by up
 # to 0.05 %; a missing or doubled division by N, by the bin width or by two is far outside that.
 TOLERANCE = 1e-3
@@ -57,7 +57,7 @@ class Printout:
     Drell-Yan, each with the half unit of its last printed digit."""
 
     def __init__(self, command, text):
-        match = re.search(r"Total cross section\s*:\s*(\S+) \+- (\S+) (pb|nb|ub)", text)
+        match = re.search(r"Total cross section\s*:\s*(\S+) \+- (\S+) (fb|pb|nb|ub|mb)", text)
         if not match:
             sys.exit(f"{command} did not print the total cross section:\n{text}")
         unit = UNITS[match.group(3)]
