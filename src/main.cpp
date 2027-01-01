@@ -263,11 +263,18 @@ struct Plot {
     Histogram hist;
 };
 
+// A cross section and its error in the unit that suits the number, from femtobarns to
+// millibarns: a 1-5 TeV muon pair is an 8.5 fb process and jets above the lowest cut an 18 mb
+// one, which read 0.008548 pb and 1.831e+04 ub while picobarns and microbarns were the two
+// ends. The error takes the unit of the value.
 std::string formatXsec(double v, double e) {
+    struct Unit { double pb; const char* name; };
+    static constexpr Unit units[] = {{1e9, " mb (millibarn)"}, {1e6, " ub (microbarn)"}, {1e3, " nb"}, {1, " pb"}};
+    Unit unit{1e-3, " fb"}; // below a picobarn, and for a cross section of 0
+    for (const Unit& u : units)
+        if (v > u.pb) { unit = u; break; }
     std::ostringstream ss;
-    if (v > 1e6) ss << std::setprecision(4) << v / 1e6 << " +- " << std::setprecision(2) << e / 1e6 << " ub (microbarn)";
-    else if (v > 1e3) ss << std::setprecision(4) << v / 1e3 << " +- " << std::setprecision(2) << e / 1e3 << " nb";
-    else ss << std::setprecision(4) << v << " +- " << std::setprecision(2) << e << " pb";
+    ss << std::setprecision(4) << v / unit.pb << " +- " << std::setprecision(2) << e / unit.pb << unit.name;
     return ss.str();
 }
 
