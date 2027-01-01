@@ -307,7 +307,7 @@ if(Python3_FOUND)
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_normalisation.py
                    $<TARGET_FILE:ppmc> ${CMAKE_CURRENT_BINARY_DIR}/normalisation)
 else()
-  message(STATUS "Python was not found: the cli_csv_normalisation test is left out")
+  message(STATUS "Python was not found: the cli_csv_normalisation and cli_plot tests are left out")
 endif()
 
 # End-to-end smoke runs: each process generates 2,000 events and must get as far
@@ -317,3 +317,21 @@ add_test(NAME cli_smoke_dy COMMAND ppmc --events 2000 --quiet --show 0 --out ${C
 set_tests_properties(cli_smoke_dy PROPERTIES PASS_REGULAR_EXPRESSION "Histograms written")
 add_test(NAME cli_smoke_dijet COMMAND ppmc --process dijet --events 2000 --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/smoke_out)
 set_tests_properties(cli_smoke_dijet PROPERTIES PASS_REGULAR_EXPRESSION "Histograms written")
+
+# scripts/plot.py itself, when matplotlib is there: tests/check_plot.cmake runs 2,000 events of each
+# process, puts a CSV file that is not a histogram beside theirs, and requires the eleven PNGs, named
+# after the histograms, in a directory of their own, and the stray file passed over with a word about
+# it, as section 5 promises. The CI workflow counts the PNGs of the smoke runs after ctest, so a local
+# build could pass every test and fail the plot step, and nothing put a stray file in the script's
+# way. Without matplotlib the test is left out, with a note.
+if(Python3_FOUND)
+  execute_process(COMMAND ${Python3_EXECUTABLE} -c "import matplotlib" RESULT_VARIABLE no_matplotlib OUTPUT_QUIET ERROR_QUIET)
+  if(no_matplotlib)
+    message(STATUS "matplotlib was not found: the cli_plot test is left out")
+  else()
+    add_test(NAME cli_plot
+             COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -DPYTHON=${Python3_EXECUTABLE}
+                     -DPLOT=${CMAKE_CURRENT_SOURCE_DIR}/scripts/plot.py -DOUT=${CMAKE_CURRENT_BINARY_DIR}/plot
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_plot.cmake)
+  endif()
+endif()
