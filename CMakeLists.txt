@@ -222,8 +222,8 @@ endforeach()
 
 # The numbers the README quotes must be the program's: the default run's results in section 5
 # (the cross section, the part a detector sees, the acceptance, A_FB and the Run 2 event
-# counts), the default dijet run's (its cross section, in microbarns, the one unit the other
-# runs do not reach, and the shares of its subprocesses) and the toy columns of the comparison
+# counts), the default dijet run's (its cross section, in microbarns, and every one of its
+# eight shares with its error, largest first) and the toy columns of the comparison
 # table in section 8 (66 < M < 116 GeV at 13 and 7 TeV, and the shares of the two leading
 # dijet subprocesses, each with the error that follows from its sums of weights and squared
 # weights), along with both default runs' points inside the phase space and weight
@@ -244,10 +244,29 @@ add_test(NAME cli_readme_atlas_window_7tev COMMAND ppmc --mmin 66 --mmax 116 --s
 set_tests_properties(cli_readme_atlas_window_7tev PROPERTIES
   PASS_REGULAR_EXPRESSION "Total cross section     : 601\\.5 \\+- 0\\.88 pb"
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
+set(dijet_share_lines
+  " Share of the cross section by subprocess:"
+  "     gg -> gg              54\\.1 \\+- 0\\.1 %"
+  "     qg -> qg              38\\.0 \\+- 0\\.1 %"
+  "     qq' -> qq'             3\\.9 \\+- 0\\.05 %"
+  "     gg -> q qbar           1\\.6 \\+- 0\\.04 %"
+  "     qq -> qq               1\\.1 \\+- 0\\.03 %"
+  "     q qbar -> q qbar       1\\.0 \\+- 0\\.03 %"
+  "     q qbar -> gg           0\\.1 \\+- 0\\.01 %"
+  "     q qbar -> q' qbar'     0\\.1 \\+- 0\\.008 %"
+  " Points inside phase space: 96\\.83 %")
+string(JOIN "\r?\n" dijet_shares ${dijet_share_lines})
 add_test(NAME cli_readme_default_dijet COMMAND ppmc --process dijet --quiet --show 0 --out ${CMAKE_CURRENT_BINARY_DIR}/cli_output)
 set_tests_properties(cli_readme_default_dijet PROPERTIES
-  PASS_REGULAR_EXPRESSION "Total cross section     : 11\\.09 \\+- 0\\.021 ub \\(microbarn\\).* Share of the cross section by subprocess:.*gg -> gg +54\\.1 \\+- 0\\.1 %.*qg -> qg +38\\.0 \\+- 0\\.1 %.* Points inside phase space: 96\\.83 %.* Weight efficiency <w>/max: 0\\.2904 "
+  PASS_REGULAR_EXPRESSION "Total cross section     : 11\\.09 \\+- 0\\.021 ub \\(microbarn\\)\r?\n${dijet_shares}\r?\n Weight efficiency <w>/max: 0\\.2904 "
   FAIL_REGULAR_EXPRESSION "First few events;\\[y = ")
+# The headers of both default runs and the first event of the Drell-Yan one, as section 5 shows
+# them, line by line and digit for digit (tests/check_readme_record.cmake): cli_show_event_dy pins
+# the record's layout and the tests above the results, but the record's numbers, the first thing a
+# reader compares with a terminal of their own, and the two headers were pinned nowhere.
+add_test(NAME cli_readme_record
+         COMMAND ${CMAKE_COMMAND} -DPPMC=$<TARGET_FILE:ppmc> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/cli_output
+                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_readme_record.cmake)
 # The two things to try in section 6 that promise a result: at the Run 3 energy of 13.6 TeV the
 # Z rate rises 4 % above the default run's 1.067 nb, to 1.109 nb, and above a pT cut of 500 GeV
 # qg -> qg, at 46.6 %, overtakes gg -> gg, at 40.6 %, so the list of shares, largest first, must
