@@ -46,6 +46,11 @@ double Histogram::value(int k) const { return density_ ? sumW_[k] / width_ : sum
 double Histogram::error(int k) const { return density_ ? std::sqrt(sumW2_[k]) / width_ : std::sqrt(sumW2_[k]); }
 
 double asymmetryError(double a, double a2, double b, double b2) {
+    // A side with no entries would make the error 0 whatever the other side holds: it is given
+    // one entry of the other side's mean weight, sum w^2 / sum w, in its sum of squares (see the
+    // declaration). A side with entries has a sum of squares above 0, since every weight is.
+    if (a2 == 0 && b2 > 0) a2 = (b2 / b) * (b2 / b);
+    if (b2 == 0 && a2 > 0) b2 = (a2 / a) * (a2 / a);
     const double total = a + b;
     return 2 * std::sqrt(b * b * a2 + a * a * b2) / (total * total);
 }

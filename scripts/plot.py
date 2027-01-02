@@ -18,7 +18,10 @@ LOG_Y = {"dy_mass", "dy_muon_pt", "dijet_pt", "dijet_mass", "dijet_chi"}
 # Histograms of a ratio rather than a cross section. Zero is a value like any other for
 # them, so their outline must not drop to it at the two ends of the range as a cross
 # section's does: for A_FB(M) that draws the asymmetry falling to 0 at both edges of the
-# mass window.
+# mass window. A bin of theirs with an error of 0 held no events (a bin with events has an
+# error above 0, 2/n where they all fell on one side: Histogram::asymmetry), so it is
+# left out rather than drawn as a measured 0; and an asymmetry lies within +-1, so the axis
+# stops at +-1.1 however far the error bars of thinly populated bins reach (2 for one event).
 RATIO = {"dy_afb_mass"}
 
 # The column header Histogram::writeCSV puts after its three '#' lines.
@@ -66,9 +69,12 @@ def read_histogram(path):
 
 def plot(plt, path, histogram, out_dir):
     meta, lo, hi, val, err = histogram
+    ratio = path.stem in RATIO
+    if ratio:  # a bin without events, 0 +- 0, is left out (see RATIO)
+        val = [v if e > 0 else float("nan") for v, e in zip(val, err)]
     centers = [(a + b) / 2 for a, b in zip(lo, hi)]
     fig, ax = plt.subplots(figsize=(6.4, 4.2))
-    baseline = None if path.stem in RATIO else 0  # None: no closing lines at the ends
+    baseline = None if ratio else 0  # None: no closing lines at the ends
     ax.stairs(val, lo + [hi[-1]], baseline=baseline, color="#1f5fa8", linewidth=1.6)
     ax.errorbar(centers, val, yerr=err, fmt="none", ecolor="#1f5fa8", alpha=0.6, linewidth=1)
     ax.set_title(meta.get("title", path.stem))
@@ -76,8 +82,11 @@ def plot(plt, path, histogram, out_dir):
     ax.set_ylabel(meta.get("y", "value"))
     if path.stem in LOG_Y and any(v > 0 for v in val):
         ax.set_yscale("log")
-    if path.stem in RATIO or any(v < 0 for v in val):  # a signed quantity: mark zero, keep it in view
+    if ratio or any(v < 0 for v in val):  # a signed quantity: mark zero, keep it in view
         ax.axhline(0, color="black", linewidth=0.8)
+    if ratio:  # within the range an asymmetry can take, whatever the error bars reach
+        low, high = ax.get_ylim()
+        ax.set_ylim(max(low, -1.1), min(high, 1.1))
     ax.grid(alpha=0.25)
     fig.tight_layout()
     out = out_dir / f"{path.stem}.png"

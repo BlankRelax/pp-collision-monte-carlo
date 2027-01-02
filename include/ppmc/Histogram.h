@@ -51,7 +51,9 @@ public:
 
     // The forward-backward asymmetry (F - B) / (F + B) of two histograms with the same
     // binning, bin by bin, with the error that follows from the independent errors of
-    // F and B (every event lands in one of the two). The result is a histogram of plain
+    // F and B (every event lands in one of the two): asymmetryError() below, which gives a
+    // bin whose events all fell on one side 2/n rather than 0. A bin with no events at all
+    // stays 0 +- 0, which scripts/plot.py leaves out. The result is a histogram of plain
     // numbers, not densities: its value() and error(), and so its text and CSV output,
     // are not divided by the bin width. Throws std::invalid_argument if the binnings
     // differ.
@@ -94,7 +96,12 @@ private:
 
 // Statistical error of the asymmetry (a - b) / (a + b) of two independent sums of
 // weights a and b with sums of squared weights a2 and b2, from the derivatives
-// 2b/(a + b)^2 and -2a/(a + b)^2. The acceptance a/(a + b) has half this error.
+// 2b/(a + b)^2 and -2a/(a + b)^2. The acceptance a/(a + b) has half this error. A side
+// with no entries makes that 0 whatever the other side holds, as if events that all fell
+// on one side proved the asymmetry to be +-1: such a side is given one entry of the other
+// side's mean weight, sum w^2 / sum w (the mean over its effective entries), in its sum of
+// squares, its sum staying 0, which makes the error 2/n, n the effective number of
+// entries (sum w)^2 / sum w^2 of the populated side: 2 for a single event, the whole range.
 double asymmetryError(double a, double a2, double b, double b2);
 
 } // namespace ppmc
