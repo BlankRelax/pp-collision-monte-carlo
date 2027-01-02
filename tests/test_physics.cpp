@@ -821,6 +821,16 @@ static void testHistogram() {
     check(close(a.value(0), 1.0 / 3, 1e-12) && close(a.error(0), 2 * std::sqrt(104.0) / 36, 1e-12) && a.value(1) == -1,
           "the asymmetry of two histograms and its error match a hand calculation");
     check(close(asymmetryError(4, 10, 2, 4), 2 * std::sqrt(104.0) / 36, 1e-12), "asymmetryError() matches the same hand calculation");
+    // A bin with entries on one side only: the formula gives 0 whatever that side holds, a claim
+    // of certainty from events that say nothing about how far from +-1 the asymmetry is. The
+    // empty side is given one entry of the other side's mean weight, sum w^2 / sum w, in its sum
+    // of squares, which makes the error 2 / n, n the effective number of entries (sum w)^2 /
+    // sum w^2 of the populated side: the second bin above, one backward event, reads -1 +- 2, the
+    // whole range; forward weights 2 and 4 alone (n = 36 / 20) give 1 +- 10/9 and four forward
+    // entries of weight 1 give 1 +- 1/2, with the sides swapped the same.
+    check(close(a.error(1), 2, 1e-12) && close(asymmetryError(6, 20, 0, 0), 10.0 / 9, 1e-12) &&
+              close(asymmetryError(0, 0, 6, 20), 10.0 / 9, 1e-12) && close(asymmetryError(4, 4, 0, 0), 0.5, 1e-12),
+          "a bin with entries on one side only has the error of one entry of its mean weight on the other, 2/n, not 0");
     bool threw = false;
     try {
         Histogram::asymmetry("bad", forward, Histogram("other", "x", 3, 0, 2));
@@ -851,7 +861,7 @@ static void testHistogram() {
     check(writtenCSV(density, "dsigma/dx [pb]") == "# density\n# x: x\n# y: dsigma/dx [pb]\nx_low,x_high,value,error\n"
                                                    "0,0.5,3,2.236068\n0.5,1,0,0\n1,1.5,0,0\n1.5,2,1.5,1.5\n",
           "writeCSV() writes the three '#' lines, the header and one row per bin, as the README documents");
-    check(writtenCSV(a, "A_FB") == "# a\n# x: x\n# y: A_FB\nx_low,x_high,value,error\n0,1,0.33333333,0.56655772\n1,2,-1,0\n",
+    check(writtenCSV(a, "A_FB") == "# a\n# x: x\n# y: A_FB\nx_low,x_high,value,error\n0,1,0.33333333,0.56655772\n1,2,-1,2\n",
           "an asymmetry's CSV holds the asymmetry and its error themselves, not densities");
     bool unwritable = false;
     try {

@@ -319,11 +319,13 @@ add_test(NAME cli_smoke_dijet COMMAND ppmc --process dijet --events 2000 --quiet
 set_tests_properties(cli_smoke_dijet PROPERTIES PASS_REGULAR_EXPRESSION "Histograms written")
 
 # scripts/plot.py itself, when matplotlib is there: tests/check_plot.cmake runs 2,000 events of each
-# process, puts a CSV file that is not a histogram beside theirs, and requires the eleven PNGs, named
-# after the histograms, in a directory of their own, and the stray file passed over with a word about
-# it, as section 5 promises. The CI workflow counts the PNGs of the smoke runs after ctest, so a local
-# build could pass every test and fail the plot step, and nothing put a stray file in the script's
-# way. Without matplotlib the test is left out, with a note.
+# process (Drell-Yan in a 20-200 GeV window, so that the asymmetry file has bins with events on one
+# side only and bins with none, which the script must draw with their error bars and leave out, without
+# a warning), puts a CSV file that is not a histogram beside theirs, and requires the eleven PNGs,
+# named after the histograms, in a directory of their own, and the stray file passed over with a word
+# about it, as section 5 promises. The CI workflow counts the PNGs of the smoke runs after ctest, so a
+# local build could pass every test and fail the plot step, and nothing put a stray file in the
+# script's way. Without matplotlib the test is left out, with a note.
 if(Python3_FOUND)
   execute_process(COMMAND ${Python3_EXECUTABLE} -c "import matplotlib" RESULT_VARIABLE no_matplotlib OUTPUT_QUIET ERROR_QUIET)
   if(no_matplotlib)
